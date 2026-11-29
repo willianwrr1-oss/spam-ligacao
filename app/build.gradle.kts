@@ -1,3 +1,6 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,11 +15,11 @@ android {
         applicationId = "com.willian.escudo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.10.0"
+        versionCode = 16
+        versionName = "1.10.1"
         buildConfigField(
             "String", "BUILD_DATE",
-            "\"" + java.text.SimpleDateFormat("dd/MM/yyyy").format(java.util.Date()) + "\""
+            "\"" + SimpleDateFormat("dd/MM/yyyy").format(Date()) + "\""
         )
     }
 

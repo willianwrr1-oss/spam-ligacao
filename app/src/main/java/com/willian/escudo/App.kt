@@ -7,5 +7,12 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        val app = this
+        Thread {
+            try {
+                com.willian.escudo.data.AutoBackup.agendar(app)
+                com.willian.escudo.data.AutoBackup.executar(app)
+            } catch (e: Exception) { }
+        }.start()
     }
 }

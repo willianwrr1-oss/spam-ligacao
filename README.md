@@ -101,3 +101,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.13.2
 - Corrige o build: faltava o import de TextButton na tela de Ajustes (diálogo de restaurar backup).
+
+## 1.14.0
+- Backup automático diário às 0h00 em pasta escolhida (lembrada pelo app), mantém os 7 últimos; botão "Fazer agora".

@@ -76,6 +76,17 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
     }
+    var autoAtivo by remember { mutableStateOf(com.willian.escudo.data.AutoBackup.ativo(ctx)) }
+    var autoPasta by remember { mutableStateOf(com.willian.escudo.data.AutoBackup.nomePasta(ctx)) }
+    var autoUltimo by remember { mutableStateOf(com.willian.escudo.data.AutoBackup.ultimo(ctx)) }
+    val pastaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            com.willian.escudo.data.AutoBackup.definirPasta(ctx, uri)
+            autoAtivo = true
+            autoPasta = com.willian.escudo.data.AutoBackup.nomePasta(ctx)
+            aviso("Backup automático ligado: todo dia às 0h00")
+        }
+    }
     val abrirLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -271,6 +282,43 @@ fun SettingsScreen(tick: Int = 0) {
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )
+            }
+        }
+        item {
+            AppCard {
+                SwitchRow(
+                    title = "Backup automático diário",
+                    subtitle = "Todo dia às 0h00 grava um arquivo na pasta escolhida e guarda os 7 mais recentes. O Android pode atrasar alguns minutos; se o aparelho estiver desligado, o backup sai na primeira abertura do dia seguinte.",
+                    checked = autoAtivo,
+                    onChange = { v ->
+                        if (v && com.willian.escudo.data.AutoBackup.pasta(ctx) == null) {
+                            pastaLauncher.launch(null)
+                        } else {
+                            com.willian.escudo.data.AutoBackup.definirAtivo(ctx, v)
+                            autoAtivo = v
+                        }
+                    }
+                )
+                if (autoPasta.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Pasta: $autoPasta", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+                if (autoUltimo.isNotEmpty()) {
+                    Text("Último backup automático: $autoUltimo", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = { pastaLauncher.launch(null) }) {
+                        Text(if (autoPasta.isEmpty()) "Escolher pasta" else "Trocar pasta")
+                    }
+                    if (autoPasta.isNotEmpty()) {
+                        androidx.compose.material3.OutlinedButton(onClick = {
+                            val erro = com.willian.escudo.data.AutoBackup.executar(ctx, true)
+                            autoUltimo = com.willian.escudo.data.AutoBackup.ultimo(ctx)
+                            aviso(erro ?: "Backup feito agora")
+                        }) { Text("Fazer agora") }
+                    }
+                }
             }
         }
 

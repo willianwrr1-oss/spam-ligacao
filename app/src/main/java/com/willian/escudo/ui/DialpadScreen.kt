@@ -45,9 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import com.willian.escudo.data.ContactsRepo
 import com.willian.escudo.data.SimRepo
 import com.willian.escudo.data.Store
-import com.willian.escudo.engine.PhoneUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -66,6 +68,26 @@ private val TECLAS = listOf(
     "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
     "*" to "", "0" to "+", "#" to ""
 )
+
+/** (DD) 9XXXX-XXXX ou (DD) XXXX-XXXX para números só com dígitos; senão devolve como está. */
+private fun formatar(d: String): String = when (d.length) {
+    11 -> "(${d.take(2)}) ${d.substring(2, 7)}-${d.substring(7)}"
+    10 -> "(${d.take(2)}) ${d.substring(2, 6)}-${d.substring(6)}"
+    else -> d
+}
+
+/** Posição no texto formatado logo depois do k-ésimo dígito. */
+private fun posNoTexto(exibido: String, k: Int): Int {
+    if (k <= 0) return 0
+    var cont = 0
+    for (i in exibido.indices) {
+        if (exibido[i].isDigit()) {
+            cont++
+            if (cont == k) return i + 1
+        }
+    }
+    return exibido.length
+}
 
 /** Teclado numérico reaproveitado no discador e na tela de chamada (tons DTMF). */
 @Composable
@@ -131,6 +153,8 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
     var numero by remember { mutableStateOf("") }
+    var cursor by remember { mutableStateOf(0) }
+    val layoutNumero = remember { mutableStateOf<TextLayoutResult?>(null) }
     var salvando by remember { mutableStateOf(false) }
     var discador by remember(tick) { mutableStateOf(papelRetido(ctx, RoleManager.ROLE_DIALER)) }
     val temContatos = temPermissao(ctx, Manifest.permission.READ_CONTACTS)
@@ -148,6 +172,25 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
         }
     }
 
+    fun definir(n: String) {
+        numero = n
+        cursor = n.length
+    }
+
+    fun inserir(ch: Char) {
+        val c = cursor.coerceIn(0, numero.length)
+        numero = numero.substring(0, c) + ch + numero.substring(c)
+        cursor = c + 1
+    }
+
+    fun apagar() {
+        val c = cursor.coerceIn(0, numero.length)
+        if (c > 0) {
+            numero = numero.removeRange(c - 1, c)
+            cursor = c - 1
+        }
+    }
+
     val papelLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         discador = papelRetido(ctx, RoleManager.ROLE_DIALER)
     }
@@ -157,7 +200,7 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
 
     LaunchedEffect(inicial) {
         if (inicial != null) {
-            numero = limparNumero(inicial)
+            definir(limparNumero(inicial))
             consumido()
         }
     }
@@ -189,7 +232,7 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                     .padding(14.dp)
             ) {
                 Text(
-                    "Para atender e fazer ligações por aqui, defina o Escudo como app de telefone padrão.",
+                    "Para atender e fazer ligações por aqui, defina o Chamadas PRO como app de telefone padrão.",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onPrimaryContainer
                 )
@@ -207,7 +250,7 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable { numero = limparNumero(num) }
+                    .clickable { definir(limparNumero(num)) }
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -223,12 +266,37 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
         }
 
         val digitos = numero.filter { it.isDigit() }
-        val exibido = if (digitos.length in 10..11 && digitos == numero) PhoneUtil.pretty(numero, false) else numero
+        val formatado = digitos == numero && numero.length in 10..11
+        val exibido = if (formatado) formatar(numero) else numero
+        val posCursor = if (formatado) posNoTexto(exibido, cursor) else cursor.coerceIn(0, numero.length)
+        val corCursor = cs.primary
         Text(
             if (exibido.isEmpty()) " " else exibido,
             modifier = Modifier
+                .padding(vertical = 8.dp)
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .pointerInput(exibido, formatado) {
+                    detectTapGestures { pos ->
+                        layoutNumero.value?.let { l ->
+                            val off = l.getOffsetForPosition(pos).coerceIn(0, exibido.length)
+                            cursor = if (formatado) exibido.take(off).count { ch -> ch.isDigit() } else off
+                        }
+                    }
+                }
+                .drawBehind {
+                    val l = layoutNumero.value
+                    if (l != null && numero.isNotEmpty()) {
+                        val i = posCursor.coerceIn(0, l.layoutInput.text.length)
+                        val r = l.getCursorRect(i)
+                        drawLine(
+                            color = corCursor,
+                            start = Offset(r.left, r.top),
+                            end = Offset(r.left, r.bottom),
+                            strokeWidth = 2.dp.toPx()
+                        )
+                    }
+                },
+            onTextLayout = { layoutNumero.value = it },
             textAlign = TextAlign.Center,
             fontSize = if (exibido.length > 14) 24.sp else 34.sp,
             fontWeight = FontWeight.Medium,
@@ -275,8 +343,8 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
         }
 
         Keypad(
-            aoTocar = { numero += it },
-            aoSegurarZero = { numero += "+" }
+            aoTocar = { inserir(it) },
+            aoSegurarZero = { inserir('+') }
         )
 
         Spacer(Modifier.height(14.dp))
@@ -292,7 +360,7 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                     .clip(CircleShape)
                     .clickable {
                         val t = clip.getText()?.text
-                        if (!t.isNullOrBlank()) numero = limparNumero(t)
+                        if (!t.isNullOrBlank()) definir(limparNumero(t))
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -328,8 +396,8 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                     .clip(CircleShape)
                     .pointerInput(Unit) {
                         detectTapGestures(
-                            onTap = { if (numero.isNotEmpty()) numero = numero.dropLast(1) },
-                            onLongPress = { numero = "" }
+                            onTap = { apagar() },
+                            onLongPress = { definir("") }
                         )
                     },
                 contentAlignment = Alignment.Center

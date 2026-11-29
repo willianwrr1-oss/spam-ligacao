@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.provider.CallLog
 import android.content.ContentResolver
+import com.willian.escudo.engine.PhoneUtil
 
 /** Leitura do registro de chamadas do aparelho. */
 object CallLogRepo {
@@ -15,6 +16,13 @@ object CallLogRepo {
         val data: Long,
         val duracao: Long
     )
+
+    /** Todas as chamadas do mesmo número (compara pela forma nacional, ignorando +55, 0 e operadora). */
+    fun historico(ctx: Context, numero: String, limite: Int = 3000): List<Registro> {
+        val alvo = PhoneUtil.parse(numero).national
+        if (alvo.isEmpty()) return emptyList()
+        return recentes(ctx, limite).filter { PhoneUtil.parse(it.numero).national == alvo }
+    }
 
     fun recentes(ctx: Context, limite: Int = 200): List<Registro> {
         val saida = ArrayList<Registro>()

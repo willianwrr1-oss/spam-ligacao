@@ -2,7 +2,6 @@ package com.willian.escudo.ui
 
 import android.Manifest
 import android.provider.CallLog
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -18,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallMade
 import androidx.compose.material.icons.filled.CallMissed
 import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,12 +55,12 @@ import androidx.compose.ui.unit.dp
 import com.willian.escudo.data.Action
 import com.willian.escudo.data.CallLogRepo
 import com.willian.escudo.data.Rule
-import com.willian.escudo.data.RuleType
 import com.willian.escudo.data.Store
-import com.willian.escudo.data.newId
 import com.willian.escudo.engine.PhoneUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 private fun tipoTexto(t: Int): String = when (t) {
@@ -80,7 +83,7 @@ private fun duracaoTexto(s: Long): String =
     if (s <= 0) "" else " · " + String.format(Locale.US, "%d:%02d", s / 60, s % 60)
 
 @Composable
-fun RecentsScreen(tick: Int) {
+fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     val ctx = LocalContext.current
     var tem by remember(tick) { mutableStateOf(temPermissao(ctx, Manifest.permission.READ_CALL_LOG)) }
     val permissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -92,6 +95,7 @@ fun RecentsScreen(tick: Int) {
     }
     var alvo by remember { mutableStateOf<CallLogRepo.Registro?>(null) }
     var salvando by remember { mutableStateOf<String?>(null) }
+    var bloqueando by remember { mutableStateOf<String?>(null) }
     val ligarPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) alvo?.let { ligar(ctx, limparNumero(it.numero)) }
     }
@@ -174,11 +178,35 @@ fun RecentsScreen(tick: Int) {
 
     alvo?.let { r ->
         val oculto = r.numero.isBlank()
+        val p = remember(r.numero) { PhoneUtil.parse(r.numero) }
+        val hist by produceState(listOf(r), r.numero) {
+            value = if (oculto) {
+                listOf(r)
+            } else {
+                withContext(Dispatchers.IO) { CallLogRepo.historico(ctx, r.numero).ifEmpty { listOf(r) } }
+            }
+        }
+        val ocorrencias = remember(r.numero) {
+            if (oculto) emptyList() else Store.log.value.filter { it.national == p.national && p.national.isNotEmpty() }
+        }
         AlertDialog(
             onDismissRequest = { alvo = null },
-            title = { Text(r.nome ?: PhoneUtil.pretty(r.numero, oculto)) },
-            text = {
+            title = {
                 Column {
+                    Text(r.nome ?: PhoneUtil.pretty(r.numero, oculto), fontWeight = FontWeight.Bold)
+                    if (r.nome != null && !oculto) {
+                        Text(
+                            PhoneUtil.pretty(r.numero, false),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ResumoHistorico(hist, p.ddd, ocorrencias.size, ocorrencias.count { it.outcome == Action.BLOCK })
+                    Spacer(Modifier.height(10.dp))
                     if (oculto) {
                         Text("Número oculto: não dá para ligar de volta nem criar regra por número.")
                     } else {
@@ -190,22 +218,21 @@ fun RecentsScreen(tick: Int) {
                                 ligarPerm.launch(Manifest.permission.CALL_PHONE)
                             }
                         }
+                        OpcaoLinha("Editar antes de ligar", Icons.Filled.Edit, cs.primary) {
+                            aoEditar(
+                                if (!p.international && p.national.isNotEmpty()) p.national
+                                else limparNumero(r.numero)
+                            )
+                            alvo = null
+                        }
                         if (r.nome == null) {
                             OpcaoLinha("Salvar nos contatos", Icons.Filled.PersonAdd, cs.primary) {
                                 salvando = r.numero
                                 alvo = null
                             }
                         }
-                        OpcaoLinha("Bloquear este número", Icons.Filled.Block, cs.error) {
-                            val p = PhoneUtil.parse(r.numero)
-                            Store.upsertRule(
-                                Rule(
-                                    newId(), RuleType.EXACT,
-                                    "Bloqueio: ${PhoneUtil.pretty(r.numero, false)}",
-                                    p.national, action = Action.BLOCK
-                                )
-                            )
-                            Toast.makeText(ctx, "Regra criada", Toast.LENGTH_SHORT).show()
+                        OpcaoLinha("Bloquear…", Icons.Filled.Block, cs.error) {
+                            bloqueando = r.numero
                             alvo = null
                         }
                     }
@@ -213,6 +240,10 @@ fun RecentsScreen(tick: Int) {
             },
             confirmButton = { TextButton(onClick = { alvo = null }) { Text("Fechar") } }
         )
+    }
+
+    bloqueando?.let { n ->
+        BloquearDialog(numero = n, aoFechar = { bloqueando = null })
     }
 
     salvando?.let { n ->
@@ -233,5 +264,117 @@ private fun OpcaoLinha(texto: String, icone: ImageVector, cor: androidx.compose.
         Icon(icone, contentDescription = null, tint = cor)
         Spacer(Modifier.width(12.dp))
         Text(texto, fontWeight = FontWeight.Medium)
+    }
+}
+
+private val formatoData = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
+
+private fun tempoLongo(seg: Long): String = when {
+    seg <= 0 -> "nenhum"
+    seg >= 3600 -> "${seg / 3600} h ${(seg % 3600) / 60} min"
+    seg >= 60 -> "${seg / 60} min ${seg % 60} s"
+    else -> "$seg s"
+}
+
+/** Resumo do histórico do número: totais por tipo, tempo falado, primeira/última chamada e últimas ligações. */
+@Composable
+private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorrencias: Int, bloqueadas: Int) {
+    val cs = MaterialTheme.colorScheme
+    val recebidas = hist.count { it.tipo == CallLog.Calls.INCOMING_TYPE }
+    val feitas = hist.count { it.tipo == CallLog.Calls.OUTGOING_TYPE }
+    val perdidas = hist.count { it.tipo == CallLog.Calls.MISSED_TYPE }
+    val recusadas = hist.count {
+        it.tipo == CallLog.Calls.REJECTED_TYPE || it.tipo == CallLog.Calls.BLOCKED_TYPE
+    }
+    val partes = ArrayList<String>()
+    if (recebidas > 0) partes.add("$recebidas recebidas")
+    if (feitas > 0) partes.add("$feitas feitas")
+    if (perdidas > 0) partes.add("$perdidas perdidas")
+    if (recusadas > 0) partes.add("$recusadas recusadas/bloqueadas")
+    val uf = if (ddd.isNotEmpty()) PhoneUtil.ufDoDdd(ddd) else null
+
+    AppCard {
+        Text(
+            if (hist.size == 1) "1 chamada no registro" else "${hist.size} chamadas no registro",
+            fontWeight = FontWeight.SemiBold
+        )
+        if (partes.isNotEmpty()) {
+            Text(partes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        }
+        Text(
+            "Tempo falado: " + tempoLongo(hist.sumOf { it.duracao }),
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant
+        )
+        if (hist.isNotEmpty()) {
+            val primeira = hist.minOf { it.data }
+            val ultima = hist.maxOf { it.data }
+            Text(
+                "Última: ${formatoData.format(Date(ultima))}",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+            if (hist.size > 1) {
+                Text(
+                    "Primeira: ${formatoData.format(Date(primeira))}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+        if (ddd.isNotEmpty()) {
+            Text(
+                "Região: DDD $ddd" + (uf?.let { " ($it)" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+        }
+        if (ocorrencias > 0) {
+            Text(
+                "Filtro do app: $ocorrencias ocorrências" + if (bloqueadas > 0) " ($bloqueadas bloqueadas)" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+        }
+    }
+    if (hist.size > 1 || hist.firstOrNull()?.numero?.isNotBlank() == true) {
+        Spacer(Modifier.height(8.dp))
+        Text("Últimas chamadas", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        hist.take(6).forEach { h ->
+            val ruim = h.tipo == CallLog.Calls.MISSED_TYPE ||
+                h.tipo == CallLog.Calls.REJECTED_TYPE || h.tipo == CallLog.Calls.BLOCKED_TYPE
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    tipoIcone(h.tipo),
+                    contentDescription = null,
+                    tint = if (ruim) cs.error else cs.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tipoTexto(h.tipo) + duracaoTexto(h.duracao),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (ruim) cs.error else cs.onSurface
+                )
+                Text(
+                    fmtTime(h.data),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+        if (hist.size > 6) {
+            Text(
+                "e mais ${hist.size - 6} chamadas",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.willian.escudo.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun FiltroScreen(tick: Int) {
     var sub by rememberSaveable { mutableStateOf(0) }
+    BackHandler(enabled = sub != 0) { sub = 0 }
     Column(
         Modifier
             .fillMaxSize()

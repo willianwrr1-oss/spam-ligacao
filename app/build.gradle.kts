@@ -12,8 +12,8 @@ android {
         applicationId = "com.willian.escudo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 8
+        versionName = "1.5.2"
     }
 
     signingConfigs {

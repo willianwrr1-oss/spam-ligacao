@@ -2,7 +2,9 @@ package com.willian.escudo
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -25,8 +27,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.willian.escudo.data.Store
@@ -37,12 +40,40 @@ import com.willian.escudo.ui.FiltroScreen
 import com.willian.escudo.ui.RecentsScreen
 import com.willian.escudo.ui.SettingsScreen
 
+/** Aba atual e histórico de abas visitadas, para o botão voltar do Android. */
+class Nav {
+    val tab = mutableIntStateOf(0)
+    val pilha = mutableStateListOf<Int>()
+
+    fun ir(t: Int) {
+        if (t == tab.intValue) return
+        pilha.remove(t)
+        pilha.add(tab.intValue)
+        if (pilha.size > 8) pilha.removeAt(0)
+        tab.intValue = t
+    }
+
+    fun voltar(): Boolean {
+        if (pilha.isEmpty()) return false
+        tab.intValue = pilha.removeAt(pilha.lastIndex)
+        return true
+    }
+
+    fun zerar() {
+        tab.intValue = 0
+        pilha.clear()
+    }
+}
+
 class MainActivity : ComponentActivity() {
 
     private val tick = mutableIntStateOf(0)
 
     /** Número recebido de outro app (tel:) para já aparecer no teclado. */
     private val discar = mutableStateOf<String?>(null)
+
+    private val nav = Nav()
+    private var saiuEm = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,7 +82,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val st by Store.settings.collectAsState()
             EscudoTheme(st) {
-                AppRoot(tick.intValue, discar.value) { discar.value = null }
+                AppRoot(nav, tick.intValue, discar.value) { discar.value = null }
             }
         }
     }
@@ -60,6 +91,17 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         lerIntent(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        saiuEm = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Voltando de um tempo fora do app, abre sempre no Teclado.
+        if (saiuEm > 0 && SystemClock.elapsedRealtime() - saiuEm > 60_000L) nav.zerar()
     }
 
     override fun onResume() {
@@ -76,11 +118,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AppRoot(tick: Int, discar: String?, consumido: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(0) }
+private fun AppRoot(nav: Nav, tick: Int, discar: String?, consumido: () -> Unit) {
+    val tab = nav.tab.intValue
+    var interno by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(discar) {
-        if (discar != null) tab = 0
+        if (discar != null) nav.ir(0)
     }
+    BackHandler(enabled = nav.pilha.isNotEmpty()) { nav.voltar() }
     val itens = listOf(
         Triple("Teclado", Icons.Filled.Dialpad, 0),
         Triple("Recentes", Icons.Filled.AccessTime, 1),
@@ -95,7 +139,7 @@ private fun AppRoot(tick: Int, discar: String?, consumido: () -> Unit) {
                 itens.forEach { (nome, icone, i) ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i },
+                        onClick = { nav.ir(i) },
                         icon = { Icon(icone, contentDescription = nome) },
                         label = { Text(nome) }
                     )
@@ -109,8 +153,13 @@ private fun AppRoot(tick: Int, discar: String?, consumido: () -> Unit) {
                 .padding(padding)
         ) {
             when (tab) {
-                0 -> DialpadScreen(tick, discar, consumido)
-                1 -> RecentsScreen(tick)
+                0 -> DialpadScreen(tick, interno ?: discar) {
+                    if (interno != null) interno = null else consumido()
+                }
+                1 -> RecentsScreen(tick) { n ->
+                    interno = n
+                    nav.ir(0)
+                }
                 2 -> ContactsScreen(tick)
                 3 -> FiltroScreen(tick)
                 else -> SettingsScreen(tick)

@@ -151,7 +151,7 @@ fun HistoryScreen() {
         AlertDialog(
             onDismissRequest = { confirmarLimpar = false },
             title = { Text("Limpar histórico?") },
-            text = { Text("Isso apaga o registro do Escudo. As regras não mudam.") },
+            text = { Text("Isso apaga o registro do Chamadas PRO. As regras não mudam.") },
             confirmButton = {
                 TextButton(onClick = { Store.clearLog(); confirmarLimpar = false }) { Text("Limpar") }
             },

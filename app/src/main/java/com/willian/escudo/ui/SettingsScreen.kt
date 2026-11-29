@@ -124,12 +124,12 @@ fun SettingsScreen(tick: Int = 0) {
         item {
             AppCard {
                 Text(
-                    if (discador) "Escudo é o app de telefone padrão" else "Escudo não é o telefone padrão",
+                    if (discador) "Chamadas PRO é o app de telefone padrão" else "Chamadas PRO não é o telefone padrão",
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Como telefone padrão, o Escudo atende e faz ligações, mostra os recentes e salva contatos na conta Google.",
+                    "Como telefone padrão, o Chamadas PRO atende e faz ligações, mostra os recentes e salva contatos na conta Google.",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )
@@ -182,7 +182,7 @@ fun SettingsScreen(tick: Int = 0) {
         item { SectionLabel("Sobre") }
         item {
             AppCard {
-                Text("Escudo 1.2.0", fontWeight = FontWeight.Bold)
+                Text("Chamadas PRO 1.5.2", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Tudo roda no seu aparelho: regras, histórico e contatos não saem do celular.",

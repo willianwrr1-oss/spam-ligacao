@@ -102,7 +102,7 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { ScreenHeader("Escudo", "Filtro de chamadas") }
+        item { ScreenHeader("Chamadas PRO", "Filtro de chamadas") }
 
         item {
             Hero(
@@ -222,7 +222,7 @@ private fun Hero(papel: Boolean, ligado: Boolean, aoMudar: (Boolean) -> Unit, ao
                 )
                 Text(
                     when {
-                        !papel -> "Defina o Escudo como app de identificação e filtro de chamadas."
+                        !papel -> "Defina o Chamadas PRO como app de identificação e filtro de chamadas."
                         ligado -> "As regras estão valendo para chamadas recebidas."
                         else -> "Nenhuma chamada está sendo filtrada."
                     },

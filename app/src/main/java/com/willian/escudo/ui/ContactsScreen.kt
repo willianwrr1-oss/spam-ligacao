@@ -1,15 +1,20 @@
 package com.willian.escudo.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.provider.ContactsContract
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,8 +26,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
@@ -38,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,19 +54,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.willian.escudo.data.ContactsRepo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 @Composable
 fun ContactsScreen(tick: Int) {
@@ -78,9 +93,27 @@ fun ContactsScreen(tick: Int) {
     var aberto by remember { mutableStateOf<ContactsRepo.Contato?>(null) }
     var excluindo by remember { mutableStateOf<ContactsRepo.Contato?>(null) }
     var novo by remember { mutableStateOf(false) }
+    var filtro by remember { mutableStateOf(0) }
+    var iConta by remember { mutableStateOf(0) }
+    var confirmaCopia by remember { mutableStateOf(false) }
+    var copiando by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val contas = remember(tick, temLer, recarga) {
+        if (temLer) ContactsRepo.contasGoogle(ctx) else emptyList()
+    }
+    val contaGoogle = contas.getOrNull(iConta) ?: contas.firstOrNull()
+    val foraDoGoogle = remember(contatos) { contatos.count { it.origem != ContactsRepo.Origem.GOOGLE } }
 
-    val filtrados = remember(contatos, busca) {
-        if (busca.isBlank()) contatos else contatos.filter { it.nome.contains(busca, ignoreCase = true) }
+    val filtrados = remember(contatos, busca, filtro) {
+        contatos.filter { c ->
+            (busca.isBlank() || c.nome.contains(busca, ignoreCase = true)) &&
+                when (filtro) {
+                    1 -> c.origem == ContactsRepo.Origem.GOOGLE
+                    2 -> c.origem != ContactsRepo.Origem.GOOGLE
+                    else -> true
+                }
+        }
     }
     val itens: List<Any> = remember(filtrados) {
         val l = ArrayList<Any>()
@@ -97,8 +130,10 @@ fun ContactsScreen(tick: Int) {
         l
     }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
         item {
@@ -126,6 +161,23 @@ fun ContactsScreen(tick: Int) {
             }
         } else {
             item {
+                CartaoBackup(
+                    contas = contas,
+                    iConta = iConta,
+                    aoEscolherConta = { iConta = it },
+                    foraDoGoogle = foraDoGoogle,
+                    copiando = copiando,
+                    tick = tick,
+                    recarga = recarga,
+                    aoCopiar = {
+                        if (temPermissao(ctx, Manifest.permission.WRITE_CONTACTS)) confirmaCopia = true
+                        else permissao.launch(
+                            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
+                        )
+                    }
+                )
+            }
+            item {
                 OutlinedTextField(
                     value = busca,
                     onValueChange = { busca = it },
@@ -135,6 +187,18 @@ fun ContactsScreen(tick: Int) {
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
                 )
+            }
+            item {
+                Row(
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Chip("Todos", filtro == 0, { filtro = 0 })
+                    Chip("No Google", filtro == 1, { filtro = 1 })
+                    Chip("Fora do Google ($foraDoGoogle)", filtro == 2, { filtro = 2 })
+                }
             }
             items(itens) { item ->
                 if (item is Char) {
@@ -150,6 +214,38 @@ fun ContactsScreen(tick: Int) {
                 }
             }
         }
+    }
+    BarraRolagem(listState, itens)
+    }
+
+    if (confirmaCopia && contaGoogle != null) {
+        AlertDialog(
+            onDismissRequest = { confirmaCopia = false },
+            title = { Text("Copiar para o Google?") },
+            text = {
+                Text(
+                    "$foraDoGoogle contatos serão copiados para ${contaGoogle.nome}. " +
+                        "Os originais continuam no aparelho (o Android junta os repetidos na lista) " +
+                        "e o Google passa a guardar o backup. Pode levar alguns segundos."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmaCopia = false
+                    copiando = true
+                    val ids = contatos.filter { c -> c.origem != ContactsRepo.Origem.GOOGLE }.map { c -> c.id }
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) { ContactsRepo.copiarParaGoogle(ctx, ids, contaGoogle) }
+                        copiando = false
+                        ContactsRepo.ativarSinc(contaGoogle)
+                        ContactsRepo.sincronizarAgora(contaGoogle)
+                        Toast.makeText(ctx, "$n contatos copiados para o Google", Toast.LENGTH_LONG).show()
+                        recarga++
+                    }
+                }) { Text("Copiar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmaCopia = false }) { Text("Cancelar") } }
+        )
     }
 
     if (novo) {
@@ -201,16 +297,7 @@ fun ContactsScreen(tick: Int) {
             dismissButton = {
                 Row {
                     TextButton(onClick = {
-                        try {
-                            val uri = ContactsContract.Contacts.getLookupUri(c.id, c.lookup)
-                            ctx.startActivity(
-                                Intent(Intent.ACTION_EDIT)
-                                    .setDataAndType(uri, ContactsContract.Contacts.CONTENT_ITEM_TYPE)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        } catch (e: Exception) {
-                            Toast.makeText(ctx, "Não foi possível abrir o editor", Toast.LENGTH_SHORT).show()
-                        }
+                        editarContato(ctx, c.id, c.lookup)
                         aberto = null
                     }) { Text("Editar") }
                     TextButton(onClick = { excluindo = c; aberto = null }) {
@@ -263,20 +350,229 @@ private fun LinhaContato(c: ContactsRepo.Contato, aoClicar: () -> Unit) {
             )
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            c.nome,
-            Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                c.nome,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (c.origem != ContactsRepo.Origem.GOOGLE) {
+                Text(
+                    c.rotuloOrigem,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
         if (c.favorito) {
             Icon(Icons.Filled.Star, contentDescription = "Favorito", tint = Ambar, modifier = Modifier.size(18.dp))
         }
     }
 }
 
-/** Cadastro de contato novo; pode salvar na conta Google (sincroniza com o Gmail) ou só no aparelho. */
+@Composable
+private fun CartaoBackup(
+    contas: List<ContactsRepo.Conta>,
+    iConta: Int,
+    aoEscolherConta: (Int) -> Unit,
+    foraDoGoogle: Int,
+    copiando: Boolean,
+    tick: Int,
+    recarga: Int,
+    aoCopiar: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    AppCard(Modifier.padding(bottom = 12.dp)) {
+        Text("Backup na conta Google", fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        if (contas.isEmpty()) {
+            Text(
+                "Nenhuma conta Google com contatos neste aparelho. Entre com a sua conta para ter backup automático.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = {
+                try {
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_ADD_ACCOUNT)
+                            .putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "Abra Configurações > Contas", Toast.LENGTH_SHORT).show()
+                }
+            }) { Text("Adicionar conta Google") }
+        } else {
+            val conta = contas.getOrElse(iConta) { contas[0] }
+            if (contas.size > 1) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    contas.forEachIndexed { i, c -> Chip(c.nome, i == iConta, { aoEscolherConta(i) }) }
+                }
+            } else {
+                Text(conta.nome, style = MaterialTheme.typography.bodyMedium)
+            }
+            var sinc by remember(tick, recarga, conta) { mutableStateOf(ContactsRepo.sincLigada(conta)) }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (sinc) "Sincronização ligada: contatos novos e alterações vão para o Google sozinhos."
+                else "Sincronização desligada: seus contatos não estão sendo enviados ao Google.",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (sinc) cs.onSurfaceVariant else cs.error
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!sinc) {
+                    TextButton(onClick = {
+                        ContactsRepo.ativarSinc(conta)
+                        sinc = ContactsRepo.sincLigada(conta)
+                        if (!ContactsRepo.sincGeralLigada()) {
+                            try {
+                                ctx.startActivity(
+                                    Intent(Settings.ACTION_SYNC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (e: Exception) {
+                            }
+                        }
+                    }) { Text("Ativar sincronização") }
+                }
+                TextButton(onClick = {
+                    ContactsRepo.sincronizarAgora(conta)
+                    Toast.makeText(ctx, "Sincronização solicitada", Toast.LENGTH_SHORT).show()
+                }) { Text("Sincronizar agora") }
+            }
+            if (foraDoGoogle > 0) {
+                Text(
+                    "$foraDoGoogle contatos estão só no aparelho, no chip ou em outra conta, sem cópia no Google.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(6.dp))
+                Button(onClick = aoCopiar, enabled = !copiando) {
+                    Text(if (copiando) "Copiando…" else "Copiar para o Google")
+                }
+            } else {
+                Text(
+                    "Todos os contatos já estão na conta Google.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Barra de rolagem rápida: aparece ao rolar; arraste para saltar pela lista, com a letra no centro. */
+@Composable
+private fun BoxScope.BarraRolagem(listState: LazyListState, itens: List<Any>) {
+    if (itens.size < 15) return
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var arrastando by remember { mutableStateOf(false) }
+    var visivel by remember { mutableStateOf(false) }
+    val rolando = listState.isScrollInProgress
+    LaunchedEffect(rolando, arrastando) {
+        if (rolando || arrastando) {
+            visivel = true
+        } else {
+            delay(1500)
+            visivel = false
+        }
+    }
+    if (!visivel && !arrastando) return
+
+    val total = listState.layoutInfo.totalItemsCount
+    val inicio = (total - itens.size).coerceAtLeast(0)
+    val maxPrimeiro = (total - listState.layoutInfo.visibleItemsInfo.size).coerceAtLeast(1)
+    val primeiro = listState.firstVisibleItemIndex
+    val fracao = (primeiro.toFloat() / maxPrimeiro).coerceIn(0f, 1f)
+    var letra = ""
+    var i = (primeiro - inicio).coerceIn(0, itens.lastIndex)
+    while (i >= 0) {
+        val x = itens[i]
+        if (x is Char) {
+            letra = x.toString()
+            break
+        }
+        i--
+    }
+
+    Box(
+        Modifier
+            .align(Alignment.CenterEnd)
+            .fillMaxHeight()
+            .padding(vertical = 12.dp)
+            .width(30.dp)
+            .pointerInput(itens.size, inicio) {
+                fun saltar(y: Float) {
+                    val f = (y / size.height).coerceIn(0f, 1f)
+                    val alvo = (f * (itens.size - 1)).roundToInt()
+                    scope.launch { listState.scrollToItem(inicio + alvo) }
+                }
+                detectVerticalDragGestures(
+                    onDragStart = { o ->
+                        arrastando = true
+                        saltar(o.y)
+                    },
+                    onDragEnd = { arrastando = false },
+                    onDragCancel = { arrastando = false },
+                    onVerticalDrag = { change, _ ->
+                        change.consume()
+                        saltar(change.position.y)
+                    }
+                )
+            }
+    ) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.End) {
+            Spacer(Modifier.weight(fracao.coerceAtLeast(0.0001f)))
+            Box(
+                Modifier
+                    .width(if (arrastando) 10.dp else 6.dp)
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(cs.primary.copy(alpha = if (arrastando) 1f else 0.7f))
+            )
+            Spacer(Modifier.weight((1f - fracao).coerceAtLeast(0.0001f)))
+        }
+    }
+
+    if (arrastando && letra.isNotEmpty()) {
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .size(76.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(cs.primary),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(letra, fontSize = 36.sp, fontWeight = FontWeight.Bold, color = cs.onPrimary)
+        }
+    }
+}
+
+/** Abre o cadastro do contato no editor do sistema. */
+fun editarContato(ctx: Context, id: Long, lookup: String) {
+    try {
+        val uri = ContactsContract.Contacts.getLookupUri(id, lookup)
+        ctx.startActivity(
+            Intent(Intent.ACTION_EDIT)
+                .setDataAndType(uri, ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (e: Exception) {
+        Toast.makeText(ctx, "Não foi possível abrir o editor", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/**
+ * Cadastro de contato novo. Pergunta onde salvar (conta Google ou só no aparelho) e, se já existir
+ * contato com o mesmo número ou nome, avisa e oferece abrir o cadastro atual para editar.
+ */
 @Composable
 fun NovoContatoDialog(numeroInicial: String, aoFechar: () -> Unit, aoSalvo: () -> Unit) {
     val ctx = LocalContext.current
@@ -285,11 +581,17 @@ fun NovoContatoDialog(numeroInicial: String, aoFechar: () -> Unit, aoSalvo: () -
     }
     var nome by remember { mutableStateOf("") }
     var telefone by remember { mutableStateOf(numeroInicial) }
-    var escolha by remember { mutableStateOf(if (contas.isNotEmpty()) 0 else -1) }
+    // índice da conta Google escolhida; -1 = só neste aparelho; null = ainda não escolheu
+    var escolha by remember { mutableStateOf<Int?>(null) }
     var erro by remember { mutableStateOf<String?>(null) }
+    var existente by remember { mutableStateOf<ContactsRepo.Existente?>(null) }
 
     fun gravar() {
-        val ok = ContactsRepo.salvar(ctx, nome.trim(), limparNumero(telefone), contas.getOrNull(escolha))
+        val e = escolha ?: return
+        val ok = ContactsRepo.salvar(
+            ctx, nome.trim(), limparNumero(telefone),
+            if (e >= 0) contas.getOrNull(e) else null
+        )
         if (ok) {
             Toast.makeText(ctx, "Contato salvo", Toast.LENGTH_SHORT).show()
             aoSalvo()
@@ -299,8 +601,13 @@ fun NovoContatoDialog(numeroInicial: String, aoFechar: () -> Unit, aoSalvo: () -
         }
     }
 
-    val permissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (temPermissao(ctx, Manifest.permission.WRITE_CONTACTS)) gravar()
+    fun verificarEGravar() {
+        val ex = ContactsRepo.buscarExistente(ctx, nome.trim(), limparNumero(telefone))
+        if (ex != null) existente = ex else gravar()
+    }
+
+    val permissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        if (temPermissao(ctx, Manifest.permission.WRITE_CONTACTS)) verificarEGravar()
         else erro = "Sem permissão para gravar contatos."
     }
 
@@ -308,7 +615,10 @@ fun NovoContatoDialog(numeroInicial: String, aoFechar: () -> Unit, aoSalvo: () -
         onDismissRequest = aoFechar,
         title = { Text("Novo contato") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = nome, onValueChange = { nome = it },
                     label = { Text("Nome") }, singleLine = true,
@@ -320,22 +630,30 @@ fun NovoContatoDialog(numeroInicial: String, aoFechar: () -> Unit, aoSalvo: () -
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Salvar em", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    contas.forEachIndexed { i, c ->
-                        Chip(c.nome, escolha == i, { escolha = i })
-                    }
-                    Chip("Só neste aparelho", escolha == -1, { escolha = -1 })
+                Text("Onde salvar?", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                contas.forEachIndexed { i, c ->
+                    OpcaoSalvar(
+                        escolha == i, "Conta Google", c.nome + " · backup automático"
+                    ) { escolha = i }
                 }
-                if (contas.isNotEmpty() && escolha >= 0) {
+                OpcaoSalvar(escolha == -1, "Só neste aparelho", "Sem backup na nuvem") { escolha = -1 }
+                if (contas.isEmpty()) {
                     Text(
-                        "Fica na conta Google e aparece também no Gmail e em Contatos Google.",
+                        "Nenhuma conta Google encontrada neste aparelho.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    TextButton(onClick = {
+                        try {
+                            ctx.startActivity(
+                                Intent(Settings.ACTION_ADD_ACCOUNT)
+                                    .putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (e: Exception) {
+                            Toast.makeText(ctx, "Abra Configurações > Contas", Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Text("Adicionar conta Google") }
                 }
                 if (erro != null) {
                     Text(erro ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -343,18 +661,76 @@ fun NovoContatoDialog(numeroInicial: String, aoFechar: () -> Unit, aoSalvo: () -
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (nome.isBlank() || limparNumero(telefone).length < 3) {
-                    erro = "Informe o nome e o telefone."
-                } else if (temPermissao(ctx, Manifest.permission.WRITE_CONTACTS)) {
-                    gravar()
-                } else {
-                    permissao.launch(
-                        arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
-                    )
+            TextButton(
+                enabled = escolha != null,
+                onClick = {
+                    if (nome.isBlank() || limparNumero(telefone).length < 3) {
+                        erro = "Informe o nome e o telefone."
+                    } else if (temPermissao(ctx, Manifest.permission.WRITE_CONTACTS)) {
+                        erro = null
+                        verificarEGravar()
+                    } else {
+                        permissao.launch(
+                            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
+                        )
+                    }
                 }
-            }) { Text("Salvar") }
+            ) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } }
     )
+
+    existente?.let { ex ->
+        AlertDialog(
+            onDismissRequest = { existente = null },
+            title = { Text(if (ex.porNumero) "Número já cadastrado" else "Nome já cadastrado") },
+            text = {
+                Column {
+                    Text(
+                        if (ex.porNumero) "Este número já está salvo no contato “${ex.nome}”."
+                        else "Já existe um contato chamado “${ex.nome}”."
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Deseja abrir o cadastro atual para editar?",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = {
+                        editarContato(ctx, ex.id, ex.lookup)
+                        existente = null
+                        aoFechar()
+                    }) { Text("Abrir cadastro e editar") }
+                    TextButton(onClick = {
+                        existente = null
+                        gravar()
+                    }) { Text("Salvar como novo mesmo assim") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { existente = null }) { Text("Voltar") } }
+        )
+    }
+}
+
+@Composable
+private fun OpcaoSalvar(selecionada: Boolean, titulo: String, descricao: String, aoClicar: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = aoClicar),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selecionada, onClick = aoClicar)
+        Column(Modifier.weight(1f)) {
+            Text(titulo, fontWeight = FontWeight.Medium)
+            Text(
+                descricao,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }

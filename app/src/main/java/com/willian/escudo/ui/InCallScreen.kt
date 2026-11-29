@@ -173,7 +173,7 @@ fun InCallScreen(aoFechar: () -> Unit) {
                 Icon(Icons.Filled.Warning, contentDescription = null, tint = Ambar)
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text("Escudo: chamada suspeita", fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+                    Text("Chamada suspeita", fontWeight = FontWeight.SemiBold, color = cs.onSurface)
                     Text(
                         alerta.reason,
                         style = MaterialTheme.typography.bodySmall,

@@ -1,6 +1,6 @@
-# Escudo — filtro de chamadas (etapa 1)
+# Escudo — telefone com filtro anti fraude (etapas 1 e 2)
 
-App Android que filtra ligações recebidas por regras: DDD, início do número, número exato, oculto, fora da agenda, números parecidos (empresas que trocam de número), insistência, parecido com o seu, horário, tipo de linha, internacional, verificação da operadora e expressão regular. Cada regra pode **bloquear**, **silenciar** ou **liberar**.
+App Android que funciona como **telefone padrão** (teclado, recentes, contatos, tela de chamada) e filtra ligações recebidas por regras: DDD, início do número, número exato, oculto, fora da agenda, números parecidos (empresas que trocam de número), insistência, parecido com o seu, horário, tipo de linha, internacional, verificação da operadora e expressão regular. Cada regra pode **bloquear**, **silenciar** ou **liberar**.
 
 - Pacote: `com.willian.escudo` · minSdk 29 · targetSdk 34
 - Stack: Kotlin 2.0.20, AGP 8.5.2, Gradle 8.9, JDK 17, Compose BOM 2024.09.00 (Material 3)
@@ -21,3 +21,11 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## Limites conhecidos
 - A regra "Verificação falhou" depende de a operadora enviar a verificação da chamada ao Android.
 - Código entregue sem compilação local e sem teste em aparelho; o primeiro build no Actions mostra eventuais erros (procurar linhas `e: `).
+
+## Etapa 2 — telefone padrão
+- **Teclado** com colar número, sugestões da agenda e abertura por links `tel:` de outros apps.
+- **Recentes** (registro de chamadas do aparelho): ligar de volta, salvar contato, bloquear número.
+- **Contatos**: busca, ligar, mensagem, editar (editor do sistema), excluir e **novo contato salvo na conta Google** (sincroniza com Gmail/Contatos Google) ou só no aparelho.
+- **Tela de chamada** própria (atender, recusar, recusar e bloquear, mudo, teclado DTMF, viva-voz, espera, segunda chamada) e notificação com Atender/Recusar/Desligar.
+- Ative em Teclado ou Ajustes → **Definir como padrão**. O filtro de chamadas (etapa 1) continua independente e pode ficar ativo junto.
+- Permissões: Contatos (ler/gravar), Registro de chamadas, Fazer ligações, Notificações.

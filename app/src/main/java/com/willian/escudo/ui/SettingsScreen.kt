@@ -1,6 +1,9 @@
 package com.willian.escudo.ui
 
+import android.app.role.RoleManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,16 +39,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.willian.escudo.data.Store
 
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(tick: Int = 0) {
+    val ctx = LocalContext.current
     val st by Store.settings.collectAsState()
     val cs = MaterialTheme.colorScheme
     var meuNumero by remember { mutableStateOf(st.myNumber) }
+    var discador by remember(tick) { mutableStateOf(papelRetido(ctx, RoleManager.ROLE_DIALER)) }
+    val papelLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        discador = papelRetido(ctx, RoleManager.ROLE_DIALER)
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -110,6 +120,28 @@ fun SettingsScreen() {
             }
         }
 
+        item { SectionLabel("Telefone") }
+        item {
+            AppCard {
+                Text(
+                    if (discador) "Escudo é o app de telefone padrão" else "Escudo não é o telefone padrão",
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Como telefone padrão, o Escudo atende e faz ligações, mostra os recentes e salva contatos na conta Google.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+                if (!discador) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        intentPapel(ctx, RoleManager.ROLE_DIALER)?.let { papelLauncher.launch(it) }
+                    }) { Text("Definir como padrão") }
+                }
+            }
+        }
+
         item { SectionLabel("Proteção") }
         item {
             AppCard {
@@ -150,7 +182,7 @@ fun SettingsScreen() {
         item { SectionLabel("Sobre") }
         item {
             AppCard {
-                Text("Escudo 1.0.0", fontWeight = FontWeight.Bold)
+                Text("Escudo 1.1.0", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Tudo roda no seu aparelho: regras, histórico e contatos não saem do celular.",

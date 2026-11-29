@@ -79,3 +79,10 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 - Com o telefone tocando, a tela mostra o cartão **Análise** (`ui/AnaliseChamada.kt`), só com dados do próprio aparelho: tipo de linha (celular, fixo, internacional, oculto), nome informado pela rede (CNAP, se vier), verificação da operadora (verificado / falhou / não informada), se está na agenda, histórico do número (total, atendidas, perdidas, última vez), números parecidos nas últimas 24 h, ocorrências no filtro e se começa igual ao seu número. Os **sinais de alerta** ficam no topo e o cartão fica vermelho quando há algum.
 - Novo botão **Recusar e bloquear tudo que começa com (DDD + 5 dígitos)** que cria uma regra de início do número.
 - Não consulta nenhum servidor nem base externa de pessoas.
+
+## Chips no teclado (v1.11.0)
+- Os botões de chip no teclado agora cabem na tela: cada um tem duas linhas (**Chip 1** em cima; embaixo o nome ou o número) e dividem a largura, sem cortar o texto.
+- Em **Nome e número dos chips** (botão sob os chips) dá para digitar, por chip, o **nome** (ex.: Vivo, Claro) e/ou o **número**. Regra de exibição: se houver nome, mostra só o nome; sem nome, mostra o número; sem nenhum dos dois, mostra a operadora que o Android informar. Vale também em Recentes ("Chip 2 · Vivo") e na tela de chamada.
+
+## v1.11.1
+- Teclado: novo botão **Copiar número** ao lado do Colar (aparece quando há número digitado). Copia o número formatado, ex.: (19) 99860-0853, e mostra "Número copiado".

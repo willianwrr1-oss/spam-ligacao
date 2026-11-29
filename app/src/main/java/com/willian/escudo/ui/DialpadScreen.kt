@@ -1,5 +1,7 @@
 package com.willian.escudo.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.RowScope
 import android.Manifest
 import android.app.role.RoleManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
@@ -164,7 +167,7 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
         temEstado = temPermissao(ctx, Manifest.permission.READ_PHONE_STATE)
     }
     var editandoChips by remember { mutableStateOf(false) }
-    val chips = remember(tick, temEstado, st.numerosChips) { SimRepo.listar(ctx) }
+    val chips = remember(tick, temEstado, st.numerosChips, st.rotulosChips) { SimRepo.listar(ctx) }
     val doisChips = remember {
         try {
             ctx.getSystemService(TelephonyManager::class.java).phoneCount >= 2
@@ -319,22 +322,22 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(bottom = 10.dp),
+                    .padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Chip("Automático", st.simEscolhido.isBlank(), {
+                BotaoChip("Automático", "", st.simEscolhido.isBlank(), 0.75f) {
                     Store.updateSettings { s -> s.copy(simEscolhido = "") }
-                })
+                }
                 chips.forEach { c ->
-                    Chip(c.teclado, st.simEscolhido == c.chave, {
+                    BotaoChip(c.nome, c.detalhe, st.simEscolhido == c.chave, 1f) {
                         Store.updateSettings { s -> s.copy(simEscolhido = c.chave) }
-                    })
+                    }
                 }
             }
-            if (chips.any { it.numero.isBlank() }) {
-                TextButton(onClick = { editandoChips = true }) { Text("Informar o número de cada chip") }
-            }
+            TextButton(
+                onClick = { editandoChips = true },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Nome e número dos chips", style = MaterialTheme.typography.labelMedium) }
         } else if (doisChips && !temEstado) {
             TextButton(onClick = {
                 simPerm.launch(
@@ -362,21 +365,41 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        val t = clip.getText()?.text
-                        if (!t.isNullOrBlank()) definir(limparNumero(t))
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.ContentPaste,
-                    contentDescription = "Colar número",
-                    tint = cs.onSurfaceVariant
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            val t = clip.getText()?.text
+                            if (!t.isNullOrBlank()) definir(limparNumero(t))
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.ContentPaste,
+                        contentDescription = "Colar número",
+                        tint = cs.onSurfaceVariant
+                    )
+                }
+                if (numero.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                clip.setText(androidx.compose.ui.text.AnnotatedString(formatar(numero)))
+                                android.widget.Toast.makeText(ctx, "Número copiado", android.widget.Toast.LENGTH_SHORT).show()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.ContentCopy,
+                            contentDescription = "Copiar número",
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
+                }
             }
             Box(
                 Modifier
@@ -433,22 +456,66 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
 
 
 @Composable
+private fun RowScope.BotaoChip(titulo: String, detalhe: String, selecionado: Boolean, peso: Float, aoClicar: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .weight(peso)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selecionado) cs.primary.copy(alpha = 0.16f) else cs.surfaceContainerHigh)
+            .clickable(onClick = aoClicar)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        val cor = if (selecionado) cs.primary else cs.onSurfaceVariant
+        Text(
+            titulo,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selecionado) FontWeight.SemiBold else FontWeight.Normal,
+            color = cor,
+            maxLines = 1
+        )
+        if (detalhe.isNotBlank()) {
+            Text(
+                detalhe,
+                fontSize = 12.sp,
+                color = cor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun NumerosChipsDialog(chips: List<SimRepo.Chip>, aoFechar: () -> Unit) {
-    val textos = remember { chips.map { mutableStateOf(it.numero) } }
+    val rotulos = remember { chips.map { mutableStateOf(it.rotulo) } }
+    val numeros = remember { chips.map { mutableStateOf(SimRepo.numeroManual(it.chave)) } }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text("Número de cada chip") },
+        title = { Text("Nome e número dos chips") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
-                    "O Android não informou o número dos chips. Digite para aparecer nos botões do teclado.",
+                    "Use o nome (ex.: Vivo, Claro), o número ou os dois. Se houver nome, só ele aparece no botão; sem nome, aparece o número.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 chips.forEachIndexed { i, c ->
+                    Text(c.nome, fontWeight = FontWeight.SemiBold)
                     androidx.compose.material3.OutlinedTextField(
-                        value = textos[i].value,
-                        onValueChange = { textos[i].value = it },
-                        label = { Text(c.curto) },
+                        value = rotulos[i].value,
+                        onValueChange = { rotulos[i].value = it.take(14) },
+                        label = { Text("Nome (operadora)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = numeros[i].value,
+                        onValueChange = { numeros[i].value = it },
+                        label = { Text("Número com DDD") },
                         singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
@@ -460,7 +527,10 @@ private fun NumerosChipsDialog(chips: List<SimRepo.Chip>, aoFechar: () -> Unit) 
         },
         confirmButton = {
             TextButton(onClick = {
-                chips.forEachIndexed { i, c -> SimRepo.salvarNumero(c.chave, textos[i].value) }
+                chips.forEachIndexed { i, c ->
+                    SimRepo.salvarRotulo(c.chave, rotulos[i].value)
+                    SimRepo.salvarNumero(c.chave, numeros[i].value)
+                }
                 aoFechar()
             }) { Text("Salvar") }
         },

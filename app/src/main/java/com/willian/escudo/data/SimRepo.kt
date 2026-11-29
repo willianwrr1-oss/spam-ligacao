@@ -27,11 +27,23 @@ object SimRepo {
         /** Número do chip já formatado; vazio se nem o Android nem o usuário informaram */
         val numero: String = "",
         /** Identificadores que o registro de chamadas pode usar para este chip */
-        val ids: Set<String> = emptySet()
+        val ids: Set<String> = emptySet(),
+        /** Rótulo digitado pelo usuário (ex.: "Vivo"); se existir, aparece no lugar do número */
+        val rotulo: String = "",
+        /** Nome da operadora que o Android informou */
+        val operadora: String = ""
     ) {
         val nome: String get() = if (slot > 0) "Chip $slot" else curto
-        /** Texto do botão no teclado: "Chip 1 · (19) 99999-9999" ou, sem número, o nome completo. */
-        val teclado: String get() = if (numero.isNotBlank()) "$nome · $numero" else curto
+        /** Segunda linha do botão: rótulo; senão número; senão operadora. */
+        val detalhe: String
+            get() = when {
+                rotulo.isNotBlank() -> rotulo
+                numero.isNotBlank() -> numero.replace("(", "").replace(")", "")
+                else -> operadora
+            }
+        /** Texto corrido: "Chip 1 · Vivo" ou "Chip 1 · 19 99860-0853". */
+        val teclado: String
+            get() = if (detalhe.isNotBlank() && slot > 0) "$nome · $detalhe" else curto
     }
 
     fun chave(h: PhoneAccountHandle): String = h.componentName.flattenToString() + "|" + h.id
@@ -50,7 +62,8 @@ object SimRepo {
             } catch (e: Exception) {
                 emptyList()
             }
-            val manuais = numerosManuais()
+            val manuais = lerMapa(Store.settings.value.numerosChips)
+            val rotulos = lerMapa(Store.settings.value.rotulosChips)
             tm.callCapablePhoneAccounts.mapNotNull { h ->
                 val conta = tm.getPhoneAccount(h)
                 if (conta != null && !conta.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) {
@@ -84,7 +97,12 @@ object SimRepo {
                 }
                 if (numero.isNullOrBlank()) numero = manuais[chave(h)]
                 val bonito = if (!numero.isNullOrBlank()) PhoneUtil.pretty(numero, false) else ""
-                val completo = if (bonito.isNotBlank()) "$curto · $bonito" else curto
+                val rotulo = rotulos[chave(h)]?.trim() ?: ""
+                val completo = when {
+                    rotulo.isNotBlank() && info != null -> "Chip ${info.simSlotIndex + 1} · $rotulo"
+                    bonito.isNotBlank() -> "$curto · $bonito"
+                    else -> curto
+                }
                 val ids = HashSet<String>()
                 ids.add(h.id)
                 if (info != null) {
@@ -94,30 +112,45 @@ object SimRepo {
                     } catch (e: Exception) {
                     }
                 }
-                Chip(h, chave(h), curto, completo, if (info != null) info.simSlotIndex + 1 else 0, bonito, ids)
+                Chip(
+                    h, chave(h), curto, completo, if (info != null) info.simSlotIndex + 1 else 0, bonito, ids,
+                    rotulo, info?.displayName?.toString() ?: conta?.label?.toString() ?: ""
+                )
             }
         } catch (e: Exception) {
             emptyList()
         }
     }
 
-    private fun numerosManuais(): Map<String, String> = try {
-        val o = org.json.JSONObject(Store.settings.value.numerosChips.ifBlank { "{}" })
+    private fun lerMapa(json: String): Map<String, String> = try {
+        val o = org.json.JSONObject(json.ifBlank { "{}" })
         o.keys().asSequence().associateWith { o.optString(it, "") }
     } catch (e: Exception) {
         emptyMap()
     }
 
-    /** Guarda o número que o usuário digitou para um chip (vazio apaga). */
-    fun salvarNumero(chave: String, numero: String) {
+    private fun gravarNoMapa(json: String, chave: String, valor: String): String {
         val o = try {
-            org.json.JSONObject(Store.settings.value.numerosChips.ifBlank { "{}" })
+            org.json.JSONObject(json.ifBlank { "{}" })
         } catch (e: Exception) {
             org.json.JSONObject()
         }
-        if (numero.isBlank()) o.remove(chave) else o.put(chave, numero.trim())
-        Store.updateSettings { it.copy(numerosChips = o.toString()) }
+        if (valor.isBlank()) o.remove(chave) else o.put(chave, valor.trim())
+        return o.toString()
     }
+
+    /** Guarda o número que o usuário digitou para um chip (vazio apaga). */
+    fun salvarNumero(chave: String, numero: String) {
+        Store.updateSettings { it.copy(numerosChips = gravarNoMapa(it.numerosChips, chave, numero)) }
+    }
+
+    /** Guarda o rótulo (ex.: Vivo, Claro) que o usuário deu a um chip (vazio apaga). */
+    fun salvarRotulo(chave: String, rotulo: String) {
+        Store.updateSettings { it.copy(rotulosChips = gravarNoMapa(it.rotulosChips, chave, rotulo)) }
+    }
+
+    /** Número digitado pelo usuário para o chip, ou vazio. */
+    fun numeroManual(chave: String): String = lerMapa(Store.settings.value.numerosChips)[chave] ?: ""
 
     /** Chip a que o registro de chamadas se refere (componente + id da conta), se for reconhecido. */
     fun chipDe(chips: List<Chip>, componente: String?, id: String?): Chip? {

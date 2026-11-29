@@ -98,3 +98,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.13.1
 - Ajustes de compatibilidade na máscara de números similares (arredondamento do controle e nome de variável).
+
+## 1.13.2
+- Corrige o build: faltava o import de TextButton na tela de Ajustes (diálogo de restaurar backup).

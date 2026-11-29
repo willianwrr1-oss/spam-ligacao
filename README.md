@@ -1,0 +1,23 @@
+# Escudo — filtro de chamadas (etapa 1)
+
+App Android que filtra ligações recebidas por regras: DDD, início do número, número exato, oculto, fora da agenda, números parecidos (empresas que trocam de número), insistência, parecido com o seu, horário, tipo de linha, internacional, verificação da operadora e expressão regular. Cada regra pode **bloquear**, **silenciar** ou **liberar**.
+
+- Pacote: `com.willian.escudo` · minSdk 29 · targetSdk 34
+- Stack: Kotlin 2.0.20, AGP 8.5.2, Gradle 8.9, JDK 17, Compose BOM 2024.09.00 (Material 3)
+- Build: GitHub Actions (`.github/workflows/build-apk.yml`), artefato `Escudo-apk`
+- Assinatura fixa: `app/escudo.jks` (alias `escudo`). Não trocar, senão o app não atualiza por cima.
+
+## Como gerar o APK
+1. Suba esta pasta para um repositório no GitHub (branch `main`).
+2. Aba **Actions** → rodar **Build APK** (ou fazer um push).
+3. Baixar o artefato `Escudo-apk`.
+
+## Como ativar no celular
+Abrir o app → **Ativar filtro de chamadas** → aceitar que o Escudo seja o app de identificação e filtro de chamadas. Depois, permitir Contatos e Notificações.
+
+## Ordem de decisão
+Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **Bloquear** → **Silenciar** → liberar.
+
+## Limites conhecidos
+- A regra "Verificação falhou" depende de a operadora enviar a verificação da chamada ao Android.
+- Código entregue sem compilação local e sem teste em aparelho; o primeiro build no Actions mostra eventuais erros (procurar linhas `e: `).

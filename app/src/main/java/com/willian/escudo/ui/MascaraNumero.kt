@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /** Layout (DD) 9XXXX-XXXX ou (DD) XXXX-XXXX sobre uma sequência de 10 ou 11 caracteres. */
 private fun moldar(d: String): String = when (d.length) {
@@ -92,7 +93,7 @@ fun MascaraNumero(
         Text(mascarado, fontSize = 22.sp, color = cs.onSurface, modifier = Modifier)
         Slider(
             value = f.toFloat(),
-            onValueChange = { aoMudar(Math.round(it)) },
+            onValueChange = { aoMudar(it.roundToInt()) },
             valueRange = min.toFloat()..maximo.toFloat(),
             steps = (maximo - min - 1).coerceAtLeast(0)
         )

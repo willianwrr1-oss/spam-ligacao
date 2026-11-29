@@ -60,8 +60,8 @@ fun BloquearDialog(numero: String, aoFechar: () -> Unit) {
 
     var opcao by remember { mutableStateOf(0) }
     var k by remember { mutableStateOf(if (maxK >= 5) 5 else maxK.coerceAtLeast(1)) }
-    var dp by remember { mutableStateOf(padraoParecidos) }
-    val digitosParecidos = dp
+    var dpar by remember { mutableStateOf(padraoParecidos) }
+    val digitosParecidos = dpar
     var acao by remember { mutableStateOf(Action.BLOCK) }
 
     fun prefixoBonito(n: Int): String {
@@ -148,8 +148,8 @@ fun BloquearDialog(numero: String, aoFechar: () -> Unit) {
                     ) { opcao = 3 }
                     if (opcao == 3) {
                         MascaraNumero(
-                            nacional = nac, fixos = dp, minimo = 5, modo = 1, qtd = 3, minutos = 60,
-                            aoMudar = { v -> dp = v },
+                            nacional = nac, fixos = dpar, minimo = 5, modo = 1, qtd = 3, minutos = 60,
+                            aoMudar = { v -> dpar = v },
                             modifier = Modifier.padding(start = 48.dp, bottom = 6.dp)
                         )
                     }

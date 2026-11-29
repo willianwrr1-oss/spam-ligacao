@@ -100,6 +100,29 @@ object Store {
         persistLog()
     }
 
+    /** Restauração completa: troca regras, histórico e ajustes pelos do backup. */
+    @Synchronized
+    fun substituirTudo(regras: List<Rule>, historico: List<LogEntry>, ajustes: AppSettings) {
+        rules.value = regras
+        persistRules()
+        log.value = historico.take(500)
+        persistLog()
+        settings.value = ajustes
+        sp?.edit()?.putString("settings", ajustes.toJson().toString())?.apply()
+    }
+
+    /** Junta as regras do backup às atuais (ignora as que já existem pelo id); devolve quantas entraram. */
+    @Synchronized
+    fun mesclarRegras(novas: List<Rule>): Int {
+        val ids = rules.value.map { it.id }.toSet()
+        val entram = novas.filter { it.id !in ids }
+        if (entram.isNotEmpty()) {
+            rules.value = rules.value + entram
+            persistRules()
+        }
+        return entram.size
+    }
+
     private fun defaultRules(): List<Rule> = listOf(
         Rule(
             id = newId(), type = RuleType.SIMILAR, name = "Números parecidos (mesmo bloco)",

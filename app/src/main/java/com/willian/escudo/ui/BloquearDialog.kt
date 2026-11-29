@@ -56,10 +56,12 @@ fun BloquearDialog(numero: String, aoFechar: () -> Unit) {
     val maxK = (nac.length - base - 1).coerceAtLeast(0)
     val podePrefixo = !p.international && maxK >= 2
     val podeParecidos = !p.international && nac.length >= 8
-    val digitosParecidos = (nac.length - 3).coerceAtLeast(5)
+    val padraoParecidos = (nac.length - 3).coerceAtLeast(5)
 
     var opcao by remember { mutableStateOf(0) }
     var k by remember { mutableStateOf(if (maxK >= 5) 5 else maxK.coerceAtLeast(1)) }
+    var dp by remember { mutableStateOf(padraoParecidos) }
+    val digitosParecidos = dp
     var acao by remember { mutableStateOf(Action.BLOCK) }
 
     fun prefixoBonito(n: Int): String {
@@ -124,22 +126,11 @@ fun BloquearDialog(numero: String, aoFechar: () -> Unit) {
                         "Começa com ${prefixoBonito(base + k)}"
                     ) { opcao = 1 }
                     if (opcao == 1) {
-                        Text(
-                            if (temDdd) "Quantos dígitos depois do DDD:" else "Quantos dígitos do início:",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = cs.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 48.dp, top = 2.dp)
+                        MascaraNumero(
+                            nacional = nac, fixos = base + k, minimo = base + 1, modo = 0,
+                            aoMudar = { v -> k = v - base },
+                            modifier = Modifier.padding(start = 48.dp, bottom = 6.dp)
                         )
-                        Row(
-                            Modifier
-                                .horizontalScroll(rememberScrollState())
-                                .padding(start = 48.dp, bottom = 6.dp, top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            for (v in 1..maxK) {
-                                Chip(v.toString(), k == v, { k = v })
-                            }
-                        }
                     }
                 }
 
@@ -155,6 +146,13 @@ fun BloquearDialog(numero: String, aoFechar: () -> Unit) {
                         opcao == 3, "Linhas parecidas (empresa com vários números)",
                         "Quando 3 números começando com ${prefixoBonito(digitosParecidos)} ligarem em 1 hora."
                     ) { opcao = 3 }
+                    if (opcao == 3) {
+                        MascaraNumero(
+                            nacional = nac, fixos = dp, minimo = 5, modo = 1, qtd = 3, minutos = 60,
+                            aoMudar = { v -> dp = v },
+                            modifier = Modifier.padding(start = 48.dp, bottom = 6.dp)
+                        )
+                    }
                 }
 
                 if (p.international) {

@@ -50,6 +50,7 @@ import com.willian.escudo.data.RuleType
 import com.willian.escudo.data.Store
 import com.willian.escudo.data.horaTexto
 import com.willian.escudo.data.newId
+import com.willian.escudo.engine.PhoneUtil
 import java.util.regex.Pattern
 
 @Composable
@@ -225,6 +226,9 @@ private fun EditorRegra(
     var inicio by remember(inicial.id) { mutableStateOf(inicial.start) }
     var fim by remember(inicial.id) { mutableStateOf(inicial.end) }
     var acao by remember(inicial.id) { mutableStateOf(inicial.action) }
+    var numBase by remember(inicial.id) {
+        mutableStateOf(if (inicial.type == RuleType.PREFIX && inicial.value.filter { it.isDigit() }.length >= 10) inicial.value else "")
+    }
     var erro by remember(inicial.id) { mutableStateOf<String?>(null) }
 
     val tipo = inicial.type
@@ -273,14 +277,32 @@ private fun EditorRegra(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    RuleType.PREFIX -> OutlinedTextField(
-                        value = valor, onValueChange = { valor = it },
-                        label = { Text("DDD + primeiros dígitos") },
-                        supportingText = { Text("Ex.: 11 99123 bloqueia tudo que começa assim") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    RuleType.PREFIX -> {
+                        OutlinedTextField(
+                            value = valor, onValueChange = { valor = it },
+                            label = { Text("DDD + primeiros dígitos") },
+                            supportingText = { Text("Ex.: 11 99123 bloqueia tudo que começa assim") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = numBase, onValueChange = { numBase = it },
+                            label = { Text("Ou digite um número e escolha o grupo") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        val nb = PhoneUtil.parse(numBase).national
+                        if (nb.length in 10..11) {
+                            val dv = valor.filter { it.isDigit() }
+                            val f = if (dv.isNotEmpty() && nb.startsWith(dv)) dv.length else minOf(7, nb.length - 1)
+                            MascaraNumero(
+                                nacional = nb, fixos = f, minimo = 3, modo = 0,
+                                aoMudar = { v -> valor = nb.take(v) }
+                            )
+                        }
+                    }
                     RuleType.EXACT -> OutlinedTextField(
                         value = valor, onValueChange = { valor = it },
                         label = { Text("Número com DDD") },
@@ -296,6 +318,20 @@ private fun EditorRegra(
                         modifier = Modifier.fillMaxWidth()
                     )
                     RuleType.SIMILAR -> {
+                        OutlinedTextField(
+                            value = numBase, onValueChange = { numBase = it },
+                            label = { Text("Digite um número para escolher o grupo") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        val nb = PhoneUtil.parse(numBase).national
+                        if (nb.length in 10..11) {
+                            MascaraNumero(
+                                nacional = nb, fixos = digitos, minimo = 5, modo = 1, qtd = qtd, minutos = minutos,
+                                aoMudar = { v -> digitos = v.coerceIn(5, 10) }
+                            )
+                        }
                         Stepper("Dígitos iniciais iguais", digitos, 5, 10) { digitos = it }
                         Stepper("Números diferentes", qtd, 2, 10) { qtd = it }
                         Stepper("Janela de tempo", minutos, 5, 240, 5, { "$it min" }) { minutos = it }
@@ -312,6 +348,13 @@ private fun EditorRegra(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        val meu = PhoneUtil.parse(valor).national
+                        if (meu.length in 10..11) {
+                            MascaraNumero(
+                                nacional = meu, fixos = digitos, minimo = 5, modo = 2,
+                                aoMudar = { v -> digitos = v.coerceIn(5, 10) }
+                            )
+                        }
                         Stepper("Dígitos iniciais iguais", digitos, 5, 10) { digitos = it }
                     }
                     RuleType.TIME -> {

@@ -1,5 +1,6 @@
 package com.willian.escudo.ui
 
+import com.willian.escudo.data.BackupRepo
 import com.willian.escudo.BuildConfig
 import androidx.compose.foundation.layout.width
 import android.net.Uri
@@ -58,6 +59,66 @@ fun SettingsScreen(tick: Int = 0) {
     var discador by remember(tick) { mutableStateOf(papelRetido(ctx, RoleManager.ROLE_DIALER)) }
     val papelLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         discador = papelRetido(ctx, RoleManager.ROLE_DIALER)
+    }
+
+    var pendente by remember { mutableStateOf<BackupRepo.Conteudo?>(null) }
+    fun aviso(t: String) = android.widget.Toast.makeText(ctx, t, android.widget.Toast.LENGTH_LONG).show()
+    val salvarLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(BackupRepo.exportar().toByteArray(Charsets.UTF_8)) }
+                aviso("Backup salvo")
+            } catch (e: Exception) {
+                aviso("Não consegui salvar o backup")
+            }
+        }
+    }
+    val abrirLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val texto = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                val c = BackupRepo.ler(texto)
+                if (c == null) aviso("Esse arquivo não é um backup do Chamadas PRO") else pendente = c
+            } catch (e: Exception) {
+                aviso("Não consegui ler o arquivo")
+            }
+        }
+    }
+
+    pendente?.let { c ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendente = null },
+            title = { Text("Restaurar backup") },
+            text = {
+                Text(
+                    "O arquivo tem ${c.regras.size} regras, ${c.historico.size} registros do histórico e " +
+                        (if (c.ajustes != null) "os ajustes do app." else "nenhum ajuste.") +
+                        "\n\nSubstituir tudo apaga o que está no app agora e coloca o conteúdo do backup. " +
+                        "Mesclar só acrescenta as regras que ainda não existem, sem mexer em ajustes e histórico."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    Store.substituirTudo(c.regras, c.historico, c.ajustes ?: Store.settings.value)
+                    pendente = null
+                    aviso("Backup restaurado")
+                }) { Text("Substituir tudo") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        val n = Store.mesclarRegras(c.regras)
+                        pendente = null
+                        aviso(if (n == 0) "Nenhuma regra nova no backup" else "$n regras acrescentadas")
+                    }) { Text("Mesclar regras") }
+                    TextButton(onClick = { pendente = null }) { Text("Cancelar") }
+                }
+            }
+        )
     }
 
     LazyColumn(
@@ -183,6 +244,35 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
 
+        item { SectionLabel("Backup") }
+        item {
+            AppCard {
+                Text(
+                    "Guarda em um arquivo as regras do filtro, o histórico e todos os ajustes (tema, chips, meu número). Salve onde quiser, como no Google Drive, e restaure quando precisar, inclusive em outro aparelho.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        salvarLauncher.launch(
+                            "ChamadasPRO-backup-" +
+                                java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".json"
+                        )
+                    }) { Text("Salvar backup") }
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        abrirLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+                    }) { Text("Restaurar") }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Contatos não entram: eles ficam na sua conta Google.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+
         item { SectionLabel("Sobre") }
         item {
             AppCard {
@@ -206,7 +296,7 @@ fun SettingsScreen(tick: Int = 0) {
                 Spacer(Modifier.height(12.dp))
                 Text("Novidades desta versão", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Análise da chamada recebida (origem, tipo de linha, histórico, sinais de alerta); exemplo prático nas regras do filtro; chip (e número) de cada chamada em Recentes; número dos chips no teclado; editor completo de contatos.",
+                    "Backup e restauração; análise da chamada recebida; exemplo prático nas regras do filtro; chip (e número) de cada chamada em Recentes; número dos chips no teclado; editor completo de contatos.",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )

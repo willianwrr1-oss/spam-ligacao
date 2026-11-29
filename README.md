@@ -86,3 +86,12 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## v1.11.1
 - Teclado: novo botão **Copiar número** ao lado do Colar (aparece quando há número digitado). Copia o número formatado, ex.: (19) 99860-0853, e mostra "Número copiado".
+
+## Backup e restauração (v1.12.0)
+- **Ajustes → Backup**: *Salvar backup* grava um arquivo `.json` (você escolhe onde, inclusive Google Drive) com as regras do filtro, o histórico do filtro e todos os ajustes (tema, cor, chips, rótulos e números dos chips, meu número, opções de proteção).
+- *Restaurar* lê o arquivo e pergunta: **Substituir tudo** (troca regras, histórico e ajustes) ou **Mesclar regras** (acrescenta só as regras que ainda não existem, sem mexer em ajustes e histórico). Arquivo que não seja do Chamadas PRO é recusado.
+- Não inclui contatos (ficam na conta Google). Código em `data/BackupRepo.kt`; `Store.substituirTudo` e `Store.mesclarRegras`.
+
+## Máscara para escolher o grupo de dígitos (v1.13.0)
+- Novo componente `ui/MascaraNumero.kt`: mostra o número com os dígitos fixos em destaque e o resto como **X** (ex.: (19) 99860-XXXX), um **controle deslizante** para escolher quantos dígitos ficam fixos e um **exemplo claro** do que a regra pega e do que não pega.
+- Usado em **Bloquear…** (Recentes): "Números que começam igual" e "Linhas parecidas"; e no editor de regras: **Por início do número** (campo "Ou digite um número e escolha o grupo"), **Números parecidos** e **Parecido com o meu**. O exemplo prático do editor continua atualizando ao vivo.

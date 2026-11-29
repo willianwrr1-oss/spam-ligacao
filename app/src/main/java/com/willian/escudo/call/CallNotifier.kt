@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import com.willian.escudo.R
 import com.willian.escudo.data.ContactsRepo
+import com.willian.escudo.data.SimRepo
 import com.willian.escudo.engine.PhoneUtil
 
 object CallNotifier {
@@ -56,6 +57,8 @@ object CallNotifier {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(tela)
+
+            SimRepo.rotuloDe(ctx, c.details?.accountHandle)?.let { b.setSubText(it) }
 
             if (estado == Call.STATE_RINGING) {
                 val pessoa = Person.Builder().setName(nome).setImportant(true).build()

@@ -182,7 +182,7 @@ fun SettingsScreen(tick: Int = 0) {
         item { SectionLabel("Sobre") }
         item {
             AppCard {
-                Text("Escudo 1.1.0", fontWeight = FontWeight.Bold)
+                Text("Escudo 1.2.0", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Tudo roda no seu aparelho: regras, histórico e contatos não saem do celular.",

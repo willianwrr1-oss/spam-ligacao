@@ -61,6 +61,7 @@ import com.willian.escudo.data.Action
 import com.willian.escudo.data.ContactsRepo
 import com.willian.escudo.data.Rule
 import com.willian.escudo.data.RuleType
+import com.willian.escudo.data.SimRepo
 import com.willian.escudo.data.Store
 import com.willian.escudo.data.newId
 import com.willian.escudo.engine.PhoneUtil
@@ -218,6 +219,15 @@ fun InCallScreen(aoFechar: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Text(status, style = MaterialTheme.typography.titleMedium, color = cs.primary)
+        val chipRotulo = remember(c, versao) { SimRepo.rotuloDe(ctx, c.details?.accountHandle) }
+        if (chipRotulo != null) {
+            Text(
+                if (tocando) "Recebida no $chipRotulo" else chipRotulo,
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
 
         if (mostrarTeclado && !tocando) {
             Spacer(Modifier.height(8.dp))

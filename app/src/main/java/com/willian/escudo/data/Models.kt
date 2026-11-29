@@ -140,7 +140,9 @@ data class AppSettings(
     /** 0 = sistema, 1 = claro, 2 = escuro, 3 = AMOLED */
     val themeMode: Int = 0,
     val accent: Int = 0,
-    val dynamicColor: Boolean = false
+    val dynamicColor: Boolean = false,
+    /** Chave do chip escolhido para ligar; vazio = automático. */
+    val simEscolhido: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("masterOn", masterOn)
@@ -151,6 +153,7 @@ data class AppSettings(
         put("themeMode", themeMode)
         put("accent", accent)
         put("dynamicColor", dynamicColor)
+        put("simEscolhido", simEscolhido)
     }
 
     companion object {
@@ -162,7 +165,8 @@ data class AppSettings(
             myNumber = o.optString("myNumber", ""),
             themeMode = o.optInt("themeMode", 0),
             accent = o.optInt("accent", 0),
-            dynamicColor = o.optBoolean("dynamicColor", false)
+            dynamicColor = o.optBoolean("dynamicColor", false),
+            simEscolhido = o.optString("simEscolhido", "")
         )
     }
 }

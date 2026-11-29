@@ -29,3 +29,8 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 - **Tela de chamada** própria (atender, recusar, recusar e bloquear, mudo, teclado DTMF, viva-voz, espera, segunda chamada) e notificação com Atender/Recusar/Desligar.
 - Ative em Teclado ou Ajustes → **Definir como padrão**. O filtro de chamadas (etapa 1) continua independente e pode ficar ativo junto.
 - Permissões: Contatos (ler/gravar), Registro de chamadas, Fazer ligações, Notificações.
+
+## Dois chips (dual SIM)
+- No **Teclado**, aparece uma linha com *Automático* e um botão por chip (ex.: "Chip 1 · Vivo"). A escolha vale para todas as ligações feitas pelo app (teclado, recentes, contatos) até você trocar.
+- Nas **chamadas recebidas** (tela e notificação), o app informa em qual chip a ligação chegou, e o número do chip quando o Android o fornece.
+- Precisa das permissões Telefone/Números de telefone; o teclado oferece o botão "Escolher o chip da ligação" quando elas faltam.

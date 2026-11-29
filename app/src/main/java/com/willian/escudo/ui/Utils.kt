@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.willian.escudo.data.SimRepo
 
 fun temPermissao(ctx: Context, p: String): Boolean =
     ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
@@ -32,8 +33,10 @@ fun limparNumero(s: String): String = s.filter { it.isDigit() || it == '+' || it
 fun ligar(ctx: Context, numero: String) {
     if (numero.isBlank()) return
     try {
+        val extras = Bundle()
+        SimRepo.escolhido(ctx)?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
         ctx.getSystemService(TelecomManager::class.java)
-            .placeCall(Uri.fromParts("tel", numero, null), Bundle())
+            .placeCall(Uri.fromParts("tel", numero, null), extras)
     } catch (e: SecurityException) {
         Toast.makeText(ctx, "Permita fazer ligações para continuar", Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {

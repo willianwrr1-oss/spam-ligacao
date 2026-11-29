@@ -6,7 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import android.telephony.TelephonyManager
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -50,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.willian.escudo.data.ContactsRepo
+import com.willian.escudo.data.SimRepo
+import com.willian.escudo.data.Store
 import com.willian.escudo.engine.PhoneUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -128,6 +134,19 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
     var salvando by remember { mutableStateOf(false) }
     var discador by remember(tick) { mutableStateOf(papelRetido(ctx, RoleManager.ROLE_DIALER)) }
     val temContatos = temPermissao(ctx, Manifest.permission.READ_CONTACTS)
+    val st by Store.settings.collectAsState()
+    var temEstado by remember(tick) { mutableStateOf(temPermissao(ctx, Manifest.permission.READ_PHONE_STATE)) }
+    val simPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        temEstado = temPermissao(ctx, Manifest.permission.READ_PHONE_STATE)
+    }
+    val chips = remember(tick, temEstado) { SimRepo.listar(ctx) }
+    val doisChips = remember {
+        try {
+            ctx.getSystemService(TelephonyManager::class.java).phoneCount >= 2
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     val papelLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         discador = papelRetido(ctx, RoleManager.ROLE_DIALER)
@@ -225,6 +244,34 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
             }
         } else {
             Spacer(Modifier.height(8.dp))
+        }
+
+        if (chips.size >= 2) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Chip("Automático", st.simEscolhido.isBlank(), {
+                    Store.updateSettings { s -> s.copy(simEscolhido = "") }
+                })
+                chips.forEach { c ->
+                    Chip(c.curto, st.simEscolhido == c.chave, {
+                        Store.updateSettings { s -> s.copy(simEscolhido = c.chave) }
+                    })
+                }
+            }
+        } else if (doisChips && !temEstado) {
+            TextButton(onClick = {
+                simPerm.launch(
+                    arrayOf(
+                        Manifest.permission.READ_PHONE_STATE,
+                        Manifest.permission.READ_PHONE_NUMBERS
+                    )
+                )
+            }) { Text("Escolher o chip da ligação") }
         }
 
         Keypad(

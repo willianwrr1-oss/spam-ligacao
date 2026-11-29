@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.willian.escudo.data.Action
 import com.willian.escudo.data.CallLogRepo
+import com.willian.escudo.data.SimRepo
 import com.willian.escudo.data.Rule
 import com.willian.escudo.data.Store
 import com.willian.escudo.engine.PhoneUtil
@@ -93,6 +94,7 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     LaunchedEffect(tick, tem) {
         if (tem) lista = withContext(Dispatchers.IO) { CallLogRepo.recentes(ctx) }
     }
+    val chips = remember(tick, tem) { SimRepo.listar(ctx) }
     var alvo by remember { mutableStateOf<CallLogRepo.Registro?>(null) }
     var salvando by remember { mutableStateOf<String?>(null) }
     var bloqueando by remember { mutableStateOf<String?>(null) }
@@ -162,7 +164,8 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        tipoTexto(r.tipo) + duracaoTexto(r.duracao),
+                        tipoTexto(r.tipo) + duracaoTexto(r.duracao) +
+                            (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant
                     )
@@ -205,7 +208,7 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
             },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    ResumoHistorico(hist, p.ddd, ocorrencias.size, ocorrencias.count { it.outcome == Action.BLOCK })
+                    ResumoHistorico(hist, p.ddd, ocorrencias.size, ocorrencias.count { it.outcome == Action.BLOCK }, chips)
                     Spacer(Modifier.height(10.dp))
                     if (oculto) {
                         Text("Número oculto: não dá para ligar de volta nem criar regra por número.")
@@ -278,7 +281,7 @@ private fun tempoLongo(seg: Long): String = when {
 
 /** Resumo do histórico do número: totais por tipo, tempo falado, primeira/última chamada e últimas ligações. */
 @Composable
-private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorrencias: Int, bloqueadas: Int) {
+private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorrencias: Int, bloqueadas: Int, chips: List<SimRepo.Chip>) {
     val cs = MaterialTheme.colorScheme
     val recebidas = hist.count { it.tipo == CallLog.Calls.INCOMING_TYPE }
     val feitas = hist.count { it.tipo == CallLog.Calls.OUTGOING_TYPE }
@@ -324,7 +327,7 @@ private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorr
         }
         if (ddd.isNotEmpty()) {
             Text(
-                "Região: DDD $ddd" + (uf?.let { " ($it)" } ?: ""),
+                "Origem provável: " + (PhoneUtil.regiaoDoDdd(ddd) ?: "DDD $ddd" + (uf?.let { " ($it)" } ?: "")),
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant
             )
@@ -357,7 +360,8 @@ private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorr
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    tipoTexto(h.tipo) + duracaoTexto(h.duracao),
+                    tipoTexto(h.tipo) + duracaoTexto(h.duracao) +
+                        (SimRepo.chipDe(chips, h.contaComp, h.contaId)?.let { " · ${it.teclado}" } ?: ""),
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (ruim) cs.error else cs.onSurface

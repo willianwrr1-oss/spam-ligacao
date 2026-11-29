@@ -3,11 +3,19 @@ package com.willian.escudo.data
 import android.accounts.Account
 import android.content.ContentProviderOperation
 import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
 import android.os.Bundle
 import android.net.Uri
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Email
+import android.provider.ContactsContract.CommonDataKinds.Event
+import android.provider.ContactsContract.CommonDataKinds.Nickname
+import android.provider.ContactsContract.CommonDataKinds.Note
+import android.provider.ContactsContract.CommonDataKinds.Organization
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.StructuredPostal
+import android.provider.ContactsContract.CommonDataKinds.Website
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Data
@@ -270,6 +278,307 @@ object ContactsRepo {
             ctx.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
             true
         } catch (e: Exception) {
+            false
+        }
+    }
+
+    // ---- Edição completa dentro do app ----
+
+    /** Valor com tipo (celular, casa, trabalho...) e rótulo próprio quando o tipo é 0 (personalizado). */
+    data class Rotulado(val valor: String, val tipo: Int, val rotulo: String = "")
+
+    data class ContatoCompleto(
+        val contatoId: Long,
+        val lookup: String,
+        val rawId: Long,
+        val conta: String,
+        val outrosCadastros: Int,
+        val prefixo: String,
+        val nome: String,
+        val meio: String,
+        val sobrenome: String,
+        val sufixo: String,
+        val apelido: String,
+        val empresa: String,
+        val cargo: String,
+        val nota: String,
+        val aniversario: String,
+        val telefones: List<Rotulado>,
+        val emails: List<Rotulado>,
+        val enderecos: List<Rotulado>,
+        val sites: List<Rotulado>,
+        val favorito: Boolean,
+        val toque: String?,
+        val idsGerenciados: List<Long>
+    )
+
+    private val MENSAGEIROS = listOf(
+        "whatsapp", "telegram", "signal", "viber", "facebook", "instagram",
+        "twitter", "linkedin", "skype", "messenger"
+    )
+
+    private fun dataParaTela(s: String): String {
+        val a = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(s)
+        if (a != null) return "${a.groupValues[3]}/${a.groupValues[2]}/${a.groupValues[1]}"
+        val b = Regex("""^--(\d{2})-(\d{2})""").find(s)
+        if (b != null) return "${b.groupValues[2]}/${b.groupValues[1]}"
+        return s
+    }
+
+    private fun dataParaBanco(s: String): String? {
+        val t = s.trim()
+        val a = Regex("""^(\d{1,2})/(\d{1,2})/(\d{4})""" + "$").find(t)
+        if (a != null) {
+            val d = a.groupValues[1].toInt()
+            val m = a.groupValues[2].toInt()
+            val y = a.groupValues[3].toInt()
+            if (m !in 1..12 || d !in 1..31) return null
+            return String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, d)
+        }
+        val b = Regex("""^(\d{1,2})/(\d{1,2})""" + "$").find(t)
+        if (b != null) {
+            val d = b.groupValues[1].toInt()
+            val m = b.groupValues[2].toInt()
+            if (m !in 1..12 || d !in 1..31) return null
+            return String.format(java.util.Locale.US, "--%02d-%02d", m, d)
+        }
+        return null
+    }
+
+    fun dataValida(s: String): Boolean = dataParaBanco(s) != null
+
+    /**
+     * Lê o cadastro completo de um contato. Se houver vários cadastros unidos (ex.: aparelho + Google),
+     * edita o do Google; senão o do aparelho; ignora contas de mensageiros (somente leitura).
+     * Retorna null se não houver cadastro editável.
+     */
+    fun carregar(ctx: Context, contatoId: Long): ContatoCompleto? {
+        try {
+            data class Raw(val id: Long, val tipo: String?, val nome: String?)
+            val raws = ArrayList<Raw>()
+            ctx.contentResolver.query(
+                RawContacts.CONTENT_URI,
+                arrayOf(RawContacts._ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME),
+                "${RawContacts.CONTACT_ID}=? AND ${RawContacts.DELETED}=0",
+                arrayOf(contatoId.toString()), null
+            )?.use { c ->
+                while (c.moveToNext()) raws.add(Raw(c.getLong(0), c.getString(1), c.getString(2)))
+            }
+            val editaveis = raws.filter { r ->
+                val t = (r.tipo ?: "").lowercase()
+                MENSAGEIROS.none { t.contains(it) }
+            }
+            val raw = editaveis.firstOrNull { classificar(it.tipo) == Origem.GOOGLE }
+                ?: editaveis.firstOrNull { classificar(it.tipo) == Origem.APARELHO }
+                ?: editaveis.firstOrNull()
+                ?: return null
+            val conta = when (classificar(raw.tipo)) {
+                Origem.GOOGLE -> "Google · ${raw.nome ?: ""}"
+                Origem.APARELHO -> "Só neste aparelho"
+                Origem.SIM -> "Chip (SIM)"
+                Origem.OUTRA -> raw.nome ?: raw.tipo ?: "Outra conta"
+            }
+
+            var prefixo = ""; var nome = ""; var meio = ""; var sobrenome = ""; var sufixo = ""
+            var apelido = ""; var empresa = ""; var cargo = ""; var aniversario = ""
+            val notas = ArrayList<String>()
+            val telefones = ArrayList<Rotulado>()
+            val emails = ArrayList<Rotulado>()
+            val enderecos = ArrayList<Rotulado>()
+            val sites = ArrayList<Rotulado>()
+            val ids = ArrayList<Long>()
+            var temNome = false; var temOrg = false; var temApelido = false; var temNiver = false
+            var temNota = false
+
+            ctx.contentResolver.query(
+                Data.CONTENT_URI,
+                arrayOf(Data._ID, Data.MIMETYPE, Data.DATA1, Data.DATA2, Data.DATA3, Data.DATA4, Data.DATA5, Data.DATA6),
+                "${Data.RAW_CONTACT_ID}=?",
+                arrayOf(raw.id.toString()), null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    val mime = c.getString(1) ?: continue
+                    val d1 = c.getString(2) ?: ""
+                    val d2 = c.getString(3) ?: ""
+                    val d3 = c.getString(4) ?: ""
+                    val d4 = c.getString(5) ?: ""
+                    val d5 = c.getString(6) ?: ""
+                    val d6 = c.getString(7) ?: ""
+                    val tipo = d2.toIntOrNull() ?: 7
+                    when (mime) {
+                        StructuredName.CONTENT_ITEM_TYPE -> if (!temNome) {
+                            temNome = true
+                            ids.add(id)
+                            nome = d2; sobrenome = d3; prefixo = d4; meio = d5; sufixo = d6
+                            if (nome.isBlank() && sobrenome.isBlank()) nome = d1
+                        }
+                        Phone.CONTENT_ITEM_TYPE -> if (d1.isNotBlank()) {
+                            ids.add(id); telefones.add(Rotulado(d1, tipo, d3))
+                        }
+                        Email.CONTENT_ITEM_TYPE -> if (d1.isNotBlank()) {
+                            ids.add(id); emails.add(Rotulado(d1, tipo, d3))
+                        }
+                        StructuredPostal.CONTENT_ITEM_TYPE -> if (d1.isNotBlank()) {
+                            ids.add(id); enderecos.add(Rotulado(d1, tipo, d3))
+                        }
+                        Website.CONTENT_ITEM_TYPE -> if (d1.isNotBlank()) {
+                            ids.add(id); sites.add(Rotulado(d1, tipo, ""))
+                        }
+                        Organization.CONTENT_ITEM_TYPE -> if (!temOrg) {
+                            temOrg = true; ids.add(id); empresa = d1; cargo = d4
+                        }
+                        Nickname.CONTENT_ITEM_TYPE -> if (!temApelido) {
+                            temApelido = true; ids.add(id); apelido = d1
+                        }
+                        Note.CONTENT_ITEM_TYPE -> if (!temNota) {
+                            temNota = true; ids.add(id); notas.add(d1)
+                        }
+                        Event.CONTENT_ITEM_TYPE -> if (!temNiver && tipo == Event.TYPE_BIRTHDAY) {
+                            temNiver = true; ids.add(id); aniversario = dataParaTela(d1)
+                        }
+                    }
+                }
+            }
+
+            var favorito = false
+            var toque: String? = null
+            var lookup = ""
+            ctx.contentResolver.query(
+                Contacts.CONTENT_URI,
+                arrayOf(Contacts.STARRED, Contacts.CUSTOM_RINGTONE, Contacts.LOOKUP_KEY),
+                "${Contacts._ID}=?", arrayOf(contatoId.toString()), null
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    favorito = c.getInt(0) == 1
+                    toque = c.getString(1)
+                    lookup = c.getString(2) ?: ""
+                }
+            }
+
+            return ContatoCompleto(
+                contatoId = contatoId, lookup = lookup, rawId = raw.id, conta = conta,
+                outrosCadastros = raws.size - 1,
+                prefixo = prefixo, nome = nome, meio = meio, sobrenome = sobrenome, sufixo = sufixo,
+                apelido = apelido, empresa = empresa, cargo = cargo, nota = notas.joinToString("\n"),
+                aniversario = aniversario,
+                telefones = telefones, emails = emails, enderecos = enderecos, sites = sites,
+                favorito = favorito, toque = toque, idsGerenciados = ids
+            )
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    /**
+     * Grava as alterações no cadastro: apaga só as linhas que o editor mostrou e grava as novas
+     * (foto, grupos e dados que o editor não mostra ficam como estão). Tudo em uma transação.
+     */
+    fun salvarCompleto(ctx: Context, orig: ContatoCompleto, e: ContatoCompleto): Boolean {
+        return try {
+            val ops = ArrayList<ContentProviderOperation>()
+            if (orig.idsGerenciados.isNotEmpty()) {
+                val lista = orig.idsGerenciados.joinToString(",")
+                ops.add(
+                    ContentProviderOperation.newDelete(Data.CONTENT_URI)
+                        .withSelection(
+                            "${Data._ID} IN ($lista) AND ${Data.RAW_CONTACT_ID}=?",
+                            arrayOf(orig.rawId.toString())
+                        )
+                        .build()
+                )
+            }
+            fun inserir(mime: String, valores: Map<String, Any?>) {
+                val b = ContentProviderOperation.newInsert(Data.CONTENT_URI)
+                    .withValue(Data.RAW_CONTACT_ID, orig.rawId)
+                    .withValue(Data.MIMETYPE, mime)
+                valores.forEach { (k, v) -> b.withValue(k, v) }
+                ops.add(b.build())
+            }
+            fun vazioNulo(s: String): String? = s.trim().ifBlank { null }
+
+            if (listOf(e.prefixo, e.nome, e.meio, e.sobrenome, e.sufixo).any { it.isNotBlank() }) {
+                inserir(
+                    StructuredName.CONTENT_ITEM_TYPE,
+                    mapOf(
+                        StructuredName.PREFIX to vazioNulo(e.prefixo),
+                        StructuredName.GIVEN_NAME to vazioNulo(e.nome),
+                        StructuredName.MIDDLE_NAME to vazioNulo(e.meio),
+                        StructuredName.FAMILY_NAME to vazioNulo(e.sobrenome),
+                        StructuredName.SUFFIX to vazioNulo(e.sufixo)
+                    )
+                )
+            }
+            if (e.empresa.isNotBlank() || e.cargo.isNotBlank()) {
+                inserir(
+                    Organization.CONTENT_ITEM_TYPE,
+                    mapOf(
+                        Organization.COMPANY to vazioNulo(e.empresa),
+                        Organization.TITLE to vazioNulo(e.cargo),
+                        Organization.TYPE to Organization.TYPE_WORK
+                    )
+                )
+            }
+            e.telefones.filter { it.valor.isNotBlank() }.forEach {
+                inserir(
+                    Phone.CONTENT_ITEM_TYPE,
+                    mapOf(
+                        Phone.NUMBER to it.valor.trim(), Phone.TYPE to it.tipo,
+                        Phone.LABEL to (if (it.tipo == 0) vazioNulo(it.rotulo) else null)
+                    )
+                )
+            }
+            e.emails.filter { it.valor.isNotBlank() }.forEach {
+                inserir(
+                    Email.CONTENT_ITEM_TYPE,
+                    mapOf(
+                        Email.ADDRESS to it.valor.trim(), Email.TYPE to it.tipo,
+                        Email.LABEL to (if (it.tipo == 0) vazioNulo(it.rotulo) else null)
+                    )
+                )
+            }
+            e.enderecos.filter { it.valor.isNotBlank() }.forEach {
+                inserir(
+                    StructuredPostal.CONTENT_ITEM_TYPE,
+                    mapOf(
+                        StructuredPostal.FORMATTED_ADDRESS to it.valor.trim(), StructuredPostal.TYPE to it.tipo,
+                        StructuredPostal.LABEL to (if (it.tipo == 0) vazioNulo(it.rotulo) else null)
+                    )
+                )
+            }
+            e.sites.filter { it.valor.isNotBlank() }.forEach {
+                inserir(Website.CONTENT_ITEM_TYPE, mapOf(Website.URL to it.valor.trim(), Website.TYPE to it.tipo))
+            }
+            if (e.apelido.isNotBlank()) {
+                inserir(
+                    Nickname.CONTENT_ITEM_TYPE,
+                    mapOf(Nickname.NAME to e.apelido.trim(), Nickname.TYPE to Nickname.TYPE_DEFAULT)
+                )
+            }
+            if (e.nota.isNotBlank()) {
+                inserir(Note.CONTENT_ITEM_TYPE, mapOf(Note.NOTE to e.nota.trim()))
+            }
+            val niver = if (e.aniversario.isBlank()) null else dataParaBanco(e.aniversario)
+            if (niver != null) {
+                inserir(
+                    Event.CONTENT_ITEM_TYPE,
+                    mapOf(Event.START_DATE to niver, Event.TYPE to Event.TYPE_BIRTHDAY)
+                )
+            }
+            ctx.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+
+            try {
+                val cv = ContentValues()
+                cv.put(Contacts.STARRED, if (e.favorito) 1 else 0)
+                if (e.toque == null) cv.putNull(Contacts.CUSTOM_RINGTONE) else cv.put(Contacts.CUSTOM_RINGTONE, e.toque)
+                ctx.contentResolver.update(
+                    Uri.withAppendedPath(Contacts.CONTENT_URI, orig.contatoId.toString()), cv, null, null
+                )
+            } catch (x: Exception) {
+                // favorito e toque são extras; o cadastro já foi gravado
+            }
+            true
+        } catch (x: Exception) {
             false
         }
     }

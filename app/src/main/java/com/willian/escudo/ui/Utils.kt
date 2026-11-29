@@ -27,6 +27,12 @@ fun intentPapel(ctx: Context, papel: String): Intent? = try {
 }
 
 /** Mantém só dígitos e os símbolos de discagem. */
+/** Forma para o teclado: nacional (sem +55/0/operadora) para número brasileiro; com + para internacional. */
+fun numeroParaTeclado(numero: String): String {
+    val p = com.willian.escudo.engine.PhoneUtil.parse(numero)
+    return if (!p.international && p.national.isNotEmpty()) p.national else limparNumero(numero)
+}
+
 fun limparNumero(s: String): String = s.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
 
 /** Faz a ligação pelo Telecom (precisa da permissão CALL_PHONE). */

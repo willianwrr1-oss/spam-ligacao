@@ -160,7 +160,10 @@ private fun AppRoot(nav: Nav, tick: Int, discar: String?, consumido: () -> Unit)
                     interno = n
                     nav.ir(0)
                 }
-                2 -> ContactsScreen(tick)
+                2 -> ContactsScreen(tick) { n ->
+                    interno = n
+                    nav.ir(0)
+                }
                 3 -> FiltroScreen(tick)
                 else -> SettingsScreen(tick)
             }

@@ -51,3 +51,31 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 - O app abre sempre no **Teclado**; ao voltar de mais de 1 minuto fora dele, também volta ao Teclado.
 - O botão **voltar** do Android retorna à tela anterior (Teclado → Contatos → Ajustes → voltar → Contatos…); só fecha o app quando não há tela anterior. Dentro de Filtro, voltar sai de Regras/Histórico para Início.
 - Ícone do app: telefone branco sobre fundo verde (opção B). Para trocar, altere `ic_background` em `res/values/colors.xml` e `res/drawable/ic_launcher_foreground.xml`.
+
+## Edição completa de contatos (v1.6.0)
+- Em **Contatos**, tocar em um contato e em **Editar** abre uma tela cheia dentro do app: prefixo, nome, nome do meio, sobrenome, sufixo, apelido, empresa e cargo, vários telefones, e-mails, endereços e sites (cada um com tipo), aniversário, notas, favorito e **toque personalizado** do contato. Também tem **Excluir contato**. Ao sair com alterações não salvas, o app pergunta se deseja descartar.
+- Cada número do contato ganhou o botão **Editar antes de ligar** (leva o número para o Teclado).
+- Edita o cadastro da conta Google (ou do aparelho, se não houver Google). Foto e grupos não são mexidos. Se o contato for só de mensageiro (WhatsApp etc.), abre o editor do sistema.
+
+## Exemplo prático nas regras (v1.7.0)
+- Em **Filtro → Regras**, ao criar ou editar uma regra, aparece o cartão **Exemplo prático** com números de verdade (ex.: (19) 99860-0853) mostrando o que a regra pega (✓) e o que não pega (✗).
+- O exemplo muda ao vivo conforme você mexe nos campos: DDDs, início do número, dígitos iguais, quantidade, janela de minutos, horário, tipo de linha, expressão regular e a ação escolhida (bloquear, silenciar ou liberar).
+- Código em `ui/RuleExample.kt` (`exemploRegra`).
+
+## Chip nas chamadas (v1.8.0)
+- Em **Recentes** (e nas "Últimas chamadas" do resumo do número), cada ligação mostra em qual chip foi recebida ou feita, ex.: "Recebida · 1m 20s · Chip 2". Só aparece em aparelho com 2 chips e se o registro da chamada trouxer a conta (chamadas antigas ou de outro app podem vir sem chip).
+- No **Teclado**, os botões de chip mostram o número de cada um (ex.: "Chip 1 · (19) 99999-9999"). Se o Android não informar o número, aparece o botão **Informar o número de cada chip** para digitar uma vez; fica salvo no app.
+
+## v1.8.1
+- Em Recentes e no resumo do número, o chip da chamada agora vem com o número do chip (ou, se ele não for conhecido, a operadora): "Recebida · 1m 20s · Chip 2 · (19) 99999-9999".
+
+## v1.8.2
+- Ajustes → **Sobre** completo, como nos outros apps: versão, última atualização (data do build, `BuildConfig.BUILD_DATE`), compatibilidade, desenvolvedor Willian R Rocha, contato willian.wrr1@gmail.com com botão **Enviar e-mail**, novidades da versão e proteção de dados.
+
+## Origem da chamada (v1.9.0)
+- A tela de chamada recebida, a notificação e o resumo do número em Recentes mostram **"Origem provável: Campinas e região (SP)"**, deduzida só do DDD (offline, `PhoneUtil.origem` / `regiaoDoDdd`). É uma indicação aproximada: celular pode ter sido portado ou a pessoa pode estar em outra cidade. Números internacionais e ocultos não mostram origem.
+
+## Análise da chamada recebida (v1.10.0)
+- Com o telefone tocando, a tela mostra o cartão **Análise** (`ui/AnaliseChamada.kt`), só com dados do próprio aparelho: tipo de linha (celular, fixo, internacional, oculto), nome informado pela rede (CNAP, se vier), verificação da operadora (verificado / falhou / não informada), se está na agenda, histórico do número (total, atendidas, perdidas, última vez), números parecidos nas últimas 24 h, ocorrências no filtro e se começa igual ao seu número. Os **sinais de alerta** ficam no topo e o cartão fica vermelho quando há algum.
+- Novo botão **Recusar e bloquear tudo que começa com (DDD + 5 dígitos)** que cria uma regra de início do número.
+- Não consulta nenhum servidor nem base externa de pessoas.

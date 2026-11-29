@@ -163,7 +163,8 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
     val simPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         temEstado = temPermissao(ctx, Manifest.permission.READ_PHONE_STATE)
     }
-    val chips = remember(tick, temEstado) { SimRepo.listar(ctx) }
+    var editandoChips by remember { mutableStateOf(false) }
+    val chips = remember(tick, temEstado, st.numerosChips) { SimRepo.listar(ctx) }
     val doisChips = remember {
         try {
             ctx.getSystemService(TelephonyManager::class.java).phoneCount >= 2
@@ -326,10 +327,13 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                     Store.updateSettings { s -> s.copy(simEscolhido = "") }
                 })
                 chips.forEach { c ->
-                    Chip(c.curto, st.simEscolhido == c.chave, {
+                    Chip(c.teclado, st.simEscolhido == c.chave, {
                         Store.updateSettings { s -> s.copy(simEscolhido = c.chave) }
                     })
                 }
+            }
+            if (chips.any { it.numero.isBlank() }) {
+                TextButton(onClick = { editandoChips = true }) { Text("Informar o número de cada chip") }
             }
         } else if (doisChips && !temEstado) {
             TextButton(onClick = {
@@ -340,6 +344,10 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                     )
                 )
             }) { Text("Escolher o chip da ligação") }
+        }
+
+        if (editandoChips) {
+            NumerosChipsDialog(chips) { editandoChips = false }
         }
 
         Keypad(
@@ -421,4 +429,41 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
             aoSalvo = { }
         )
     }
+}
+
+
+@Composable
+private fun NumerosChipsDialog(chips: List<SimRepo.Chip>, aoFechar: () -> Unit) {
+    val textos = remember { chips.map { mutableStateOf(it.numero) } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("Número de cada chip") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "O Android não informou o número dos chips. Digite para aparecer nos botões do teclado.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                chips.forEachIndexed { i, c ->
+                    androidx.compose.material3.OutlinedTextField(
+                        value = textos[i].value,
+                        onValueChange = { textos[i].value = it },
+                        label = { Text(c.curto) },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                chips.forEachIndexed { i, c -> SimRepo.salvarNumero(c.chave, textos[i].value) }
+                aoFechar()
+            }) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } }
+    )
 }

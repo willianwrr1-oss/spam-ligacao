@@ -12,8 +12,12 @@ android {
         applicationId = "com.willian.escudo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.5.2"
+        versionCode = 15
+        versionName = "1.10.0"
+        buildConfigField(
+            "String", "BUILD_DATE",
+            "\"" + java.text.SimpleDateFormat("dd/MM/yyyy").format(java.util.Date()) + "\""
+        )
     }
 
     signingConfigs {
@@ -43,6 +47,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     lint {
         checkReleaseBuilds = false

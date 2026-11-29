@@ -142,7 +142,9 @@ data class AppSettings(
     val accent: Int = 0,
     val dynamicColor: Boolean = false,
     /** Chave do chip escolhido para ligar; vazio = automático. */
-    val simEscolhido: String = ""
+    val simEscolhido: String = "",
+    /** Números dos chips digitados pelo usuário (JSON: chave do chip -> número). */
+    val numerosChips: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("masterOn", masterOn)
@@ -154,6 +156,7 @@ data class AppSettings(
         put("accent", accent)
         put("dynamicColor", dynamicColor)
         put("simEscolhido", simEscolhido)
+        put("numerosChips", numerosChips)
     }
 
     companion object {
@@ -166,7 +169,8 @@ data class AppSettings(
             themeMode = o.optInt("themeMode", 0),
             accent = o.optInt("accent", 0),
             dynamicColor = o.optBoolean("dynamicColor", false),
-            simEscolhido = o.optString("simEscolhido", "")
+            simEscolhido = o.optString("simEscolhido", ""),
+            numerosChips = o.optString("numerosChips", "")
         )
     }
 }

@@ -1,5 +1,9 @@
 package com.willian.escudo.ui
 
+import com.willian.escudo.BuildConfig
+import androidx.compose.foundation.layout.width
+import android.net.Uri
+import android.content.Intent
 import android.app.role.RoleManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -182,14 +186,38 @@ fun SettingsScreen(tick: Int = 0) {
         item { SectionLabel("Sobre") }
         item {
             AppCard {
-                Text("Chamadas PRO 1.5.2", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
+                Text("Chamadas PRO", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                LinhaSobre("Versão", BuildConfig.VERSION_NAME)
+                LinhaSobre("Última atualização", BuildConfig.BUILD_DATE)
+                LinhaSobre("Compatibilidade", "Android 10 ou superior")
+                LinhaSobre("Desenvolvedor", "Willian R Rocha")
+                LinhaSobre("Contato", "willian.wrr1@gmail.com")
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = {
+                    try {
+                        ctx.startActivity(
+                            Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:willian.wrr1@gmail.com"))
+                                .putExtra(Intent.EXTRA_SUBJECT, "Chamadas PRO ${BuildConfig.VERSION_NAME}")
+                        )
+                    } catch (e: Exception) {
+                    }
+                }) { Text("Enviar e-mail") }
+                Spacer(Modifier.height(12.dp))
+                Text("Novidades desta versão", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Tudo roda no seu aparelho: regras, histórico e contatos não saem do celular.",
+                    "Análise da chamada recebida (origem, tipo de linha, histórico, sinais de alerta); exemplo prático nas regras do filtro; chip (e número) de cada chamada em Recentes; número dos chips no teclado; editor completo de contatos.",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Proteção de dados", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Tudo roda no seu aparelho: regras, histórico e contatos não saem do celular. O app não coleta dados pessoais e não usa internet; a sincronização de contatos com o Google é feita pelo próprio Android.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "A regra \"Verificação falhou\" só funciona quando a operadora envia a verificação da chamada ao Android. Sem esse dado, números falsificados são pegos pelo comportamento (números parecidos, insistência, parecido com o seu).",
                     style = MaterialTheme.typography.bodySmall,
@@ -197,5 +225,18 @@ fun SettingsScreen(tick: Int = 0) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LinhaSobre(rotulo: String, valor: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(
+            rotulo,
+            Modifier.width(140.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(valor, style = MaterialTheme.typography.bodyMedium)
     }
 }

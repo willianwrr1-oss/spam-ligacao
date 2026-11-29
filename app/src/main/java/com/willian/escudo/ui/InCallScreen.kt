@@ -217,6 +217,9 @@ fun InCallScreen(aoFechar: () -> Unit) {
         if (nome != null) {
             Text(bonito, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
         }
+        PhoneUtil.origem(numero)?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
         Spacer(Modifier.height(6.dp))
         Text(status, style = MaterialTheme.typography.titleMedium, color = cs.primary)
         val chipRotulo = remember(c, versao) { SimRepo.rotuloDe(ctx, c.details?.accountHandle) }
@@ -227,6 +230,11 @@ fun InCallScreen(aoFechar: () -> Unit) {
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+        }
+
+        if (tocando) {
+            Spacer(Modifier.height(10.dp))
+            AnaliseChamada(c, numero, oculto)
         }
 
         if (mostrarTeclado && !tocando) {
@@ -298,6 +306,19 @@ fun InCallScreen(aoFechar: () -> Unit) {
                     }
                     CallManager.recusar(c)
                 }) { Text("Recusar e bloquear este número", color = cs.error) }
+                val pp = PhoneUtil.parse(numero)
+                if (!pp.international && pp.ddd.isNotEmpty() && pp.national.length >= 10) {
+                    val ini = pp.national.take(7)
+                    TextButton(onClick = {
+                        Store.upsertRule(
+                            Rule(
+                                newId(), RuleType.PREFIX, "Bloqueio: começa com $ini",
+                                ini, action = Action.BLOCK
+                            )
+                        )
+                        CallManager.recusar(c)
+                    }) { Text("Recusar e bloquear tudo que começa com $ini", color = cs.error) }
+                }
             }
         } else {
             if (mostrarTeclado) {

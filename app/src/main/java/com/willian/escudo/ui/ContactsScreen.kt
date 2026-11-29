@@ -37,6 +37,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Star
@@ -75,7 +76,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
-fun ContactsScreen(tick: Int) {
+fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
     val ctx = LocalContext.current
     var recarga by remember { mutableStateOf(0) }
     var temLer by remember(tick) { mutableStateOf(temPermissao(ctx, Manifest.permission.READ_CONTACTS)) }
@@ -92,6 +93,7 @@ fun ContactsScreen(tick: Int) {
     var busca by remember { mutableStateOf("") }
     var aberto by remember { mutableStateOf<ContactsRepo.Contato?>(null) }
     var excluindo by remember { mutableStateOf<ContactsRepo.Contato?>(null) }
+    var editando by remember { mutableStateOf<ContactsRepo.Contato?>(null) }
     var novo by remember { mutableStateOf(false) }
     var filtro by remember { mutableStateOf(0) }
     var iConta by remember { mutableStateOf(0) }
@@ -280,13 +282,25 @@ fun ContactsScreen(tick: Int) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { abrirMensagem(ctx, n.numero) }) {
+                            IconButton(
+                                onClick = {
+                                    aoEditarNumero(numeroParaTeclado(n.numero))
+                                    aberto = null
+                                },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(Icons.Filled.Edit, contentDescription = "Editar antes de ligar")
+                            }
+                            IconButton(
+                                onClick = { abrirMensagem(ctx, n.numero) },
+                                modifier = Modifier.size(40.dp)
+                            ) {
                                 Icon(Icons.Filled.Message, contentDescription = "Mensagem")
                             }
                             IconButton(onClick = {
                                 ligar(ctx, limparNumero(n.numero))
                                 aberto = null
-                            }) {
+                            }, modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Filled.Call, contentDescription = "Ligar", tint = Verde)
                             }
                         }
@@ -297,7 +311,7 @@ fun ContactsScreen(tick: Int) {
             dismissButton = {
                 Row {
                     TextButton(onClick = {
-                        editarContato(ctx, c.id, c.lookup)
+                        editando = c
                         aberto = null
                     }) { Text("Editar") }
                     TextButton(onClick = { excluindo = c; aberto = null }) {
@@ -305,6 +319,14 @@ fun ContactsScreen(tick: Int) {
                     }
                 }
             }
+        )
+    }
+
+    editando?.let { c ->
+        EditarContatoDialog(
+            contato = c,
+            aoFechar = { editando = null },
+            aoSalvo = { recarga++ }
         )
     }
 

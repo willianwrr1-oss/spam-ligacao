@@ -21,8 +21,18 @@ object SimRepo {
         /** Ex.: "Chip 2 · Claro" */
         val curto: String,
         /** Ex.: "Chip 2 · Claro · (11) 99999-9999" (número só quando o Android informa) */
-        val completo: String
-    )
+        val completo: String,
+        /** 1, 2… (posição do chip no aparelho); 0 se desconhecido */
+        val slot: Int = 0,
+        /** Número do chip já formatado; vazio se nem o Android nem o usuário informaram */
+        val numero: String = "",
+        /** Identificadores que o registro de chamadas pode usar para este chip */
+        val ids: Set<String> = emptySet()
+    ) {
+        val nome: String get() = if (slot > 0) "Chip $slot" else curto
+        /** Texto do botão no teclado: "Chip 1 · (19) 99999-9999" ou, sem número, o nome completo. */
+        val teclado: String get() = if (numero.isNotBlank()) "$nome · $numero" else curto
+    }
 
     fun chave(h: PhoneAccountHandle): String = h.componentName.flattenToString() + "|" + h.id
 
@@ -40,6 +50,7 @@ object SimRepo {
             } catch (e: Exception) {
                 emptyList()
             }
+            val manuais = numerosManuais()
             tm.callCapablePhoneAccounts.mapNotNull { h ->
                 val conta = tm.getPhoneAccount(h)
                 if (conta != null && !conta.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) {
@@ -52,21 +63,67 @@ object SimRepo {
                 } else {
                     conta?.label?.toString() ?: "Chip"
                 }
-                val numero = try {
+                var numero: String? = try {
                     info?.number
                 } catch (e: Exception) {
                     null
                 }
-                val completo = if (!numero.isNullOrBlank()) {
-                    curto + " · " + PhoneUtil.pretty(numero, false)
-                } else {
-                    curto
+                if (numero.isNullOrBlank() && info != null && Build.VERSION.SDK_INT >= 33) {
+                    numero = try {
+                        ctx.getSystemService(SubscriptionManager::class.java).getPhoneNumber(info.subscriptionId)
+                    } catch (e: Exception) {
+                        null
+                    }
                 }
-                Chip(h, chave(h), curto, completo)
+                if (numero.isNullOrBlank() && info != null) {
+                    numero = try {
+                        tel.createForSubscriptionId(info.subscriptionId).line1Number
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                if (numero.isNullOrBlank()) numero = manuais[chave(h)]
+                val bonito = if (!numero.isNullOrBlank()) PhoneUtil.pretty(numero, false) else ""
+                val completo = if (bonito.isNotBlank()) "$curto · $bonito" else curto
+                val ids = HashSet<String>()
+                ids.add(h.id)
+                if (info != null) {
+                    ids.add(info.subscriptionId.toString())
+                    try {
+                        info.iccId?.let { ids.add(it) }
+                    } catch (e: Exception) {
+                    }
+                }
+                Chip(h, chave(h), curto, completo, if (info != null) info.simSlotIndex + 1 else 0, bonito, ids)
             }
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    private fun numerosManuais(): Map<String, String> = try {
+        val o = org.json.JSONObject(Store.settings.value.numerosChips.ifBlank { "{}" })
+        o.keys().asSequence().associateWith { o.optString(it, "") }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    /** Guarda o número que o usuário digitou para um chip (vazio apaga). */
+    fun salvarNumero(chave: String, numero: String) {
+        val o = try {
+            org.json.JSONObject(Store.settings.value.numerosChips.ifBlank { "{}" })
+        } catch (e: Exception) {
+            org.json.JSONObject()
+        }
+        if (numero.isBlank()) o.remove(chave) else o.put(chave, numero.trim())
+        Store.updateSettings { it.copy(numerosChips = o.toString()) }
+    }
+
+    /** Chip a que o registro de chamadas se refere (componente + id da conta), se for reconhecido. */
+    fun chipDe(chips: List<Chip>, componente: String?, id: String?): Chip? {
+        if (id.isNullOrBlank() || chips.size < 2) return null
+        chips.firstOrNull { !componente.isNullOrBlank() && it.chave == "$componente|$id" }?.let { return it }
+        return chips.firstOrNull { id in it.ids }
     }
 
     /** Chip escolhido no teclado; null = deixar o Android decidir. */

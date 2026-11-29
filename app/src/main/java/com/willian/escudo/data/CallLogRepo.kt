@@ -14,7 +14,9 @@ object CallLogRepo {
         val nome: String?,
         val tipo: Int,
         val data: Long,
-        val duracao: Long
+        val duracao: Long,
+        val contaId: String? = null,
+        val contaComp: String? = null
     )
 
     /** Todas as chamadas do mesmo número (compara pela forma nacional, ignorando +55, 0 e operadora). */
@@ -38,7 +40,9 @@ object CallLogRepo {
                     CallLog.Calls.CACHED_NAME,
                     CallLog.Calls.TYPE,
                     CallLog.Calls.DATE,
-                    CallLog.Calls.DURATION
+                    CallLog.Calls.DURATION,
+                    CallLog.Calls.PHONE_ACCOUNT_ID,
+                    CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME
                 ),
                 extras,
                 null
@@ -50,7 +54,9 @@ object CallLogRepo {
                             nome = c.getString(1)?.takeIf { it.isNotBlank() },
                             tipo = c.getInt(2),
                             data = c.getLong(3),
-                            duracao = c.getLong(4)
+                            duracao = c.getLong(4),
+                            contaId = c.getString(5),
+                            contaComp = c.getString(6)
                         )
                     )
                 }

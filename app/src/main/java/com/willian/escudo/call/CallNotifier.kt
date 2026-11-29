@@ -58,7 +58,10 @@ object CallNotifier {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(tela)
 
-            SimRepo.rotuloDe(ctx, c.details?.accountHandle)?.let { b.setSubText(it) }
+            val origem = PhoneUtil.origem(numero)
+            val chipTxt = SimRepo.rotuloDe(ctx, c.details?.accountHandle)
+            val sub = listOfNotNull(origem?.removePrefix("Origem provável: "), chipTxt).joinToString(" · ")
+            if (sub.isNotBlank()) b.setSubText(sub)
 
             if (estado == Call.STATE_RINGING) {
                 val pessoa = Person.Builder().setName(nome).setImportant(true).build()

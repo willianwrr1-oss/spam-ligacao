@@ -331,6 +331,20 @@ private fun EditorRegra(
                         Chip(a.titulo, acao == a, { acao = a }, color = a.cor(MaterialTheme.colorScheme))
                     }
                 }
+                AppCard(color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(
+                        "Exemplo prático",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        exemploRegra(DadosRegra(tipo, valor, digitos, qtd, minutos, inicio, fim, acao)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
                 if (erro != null) {
                     Text(erro ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }

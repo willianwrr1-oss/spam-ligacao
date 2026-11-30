@@ -113,3 +113,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.15.0
 - Ajustes > Testar: simular ligação recebida (notificação, tela cheia e chamada atendida), com opção de esperar 10 s para testar com a tela bloqueada.
+
+## 1.16.0
+- Inteligência: avisa sobre ligações suspeitas que caem logo (pontuador que aprende, prefixos suspeitos, rajadas). Pergunta antes de bloquear; cada IA pode ser configurada para agir sozinha em Ajustes (desligado por padrão).

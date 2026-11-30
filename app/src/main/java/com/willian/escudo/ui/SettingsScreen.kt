@@ -295,6 +295,77 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
 
+        item { SectionLabel("Inteligência") }
+        item {
+            var ligada by remember { mutableStateOf(com.willian.escudo.data.IaConfig.ligada(ctx)) }
+            val ativa = remember { androidx.compose.runtime.mutableStateListOf(*Array(3) { com.willian.escudo.data.IaConfig.ativa(ctx, it) }) }
+            val auto = remember { androidx.compose.runtime.mutableStateListOf(*Array(3) { com.willian.escudo.data.IaConfig.auto(ctx, it) }) }
+            var limPerg by remember { mutableStateOf(com.willian.escudo.data.IaConfig.limitePerguntar(ctx).toFloat()) }
+            var limAuto by remember { mutableStateOf(com.willian.escudo.data.IaConfig.limiteAuto(ctx).toFloat()) }
+            var seg by remember { mutableStateOf(com.willian.escudo.data.IaConfig.segundos(ctx).toFloat()) }
+            val nomes = listOf("Pontuador que aprende", "Prefixos suspeitos", "Rajadas de números")
+            val descs = listOf(
+                "Dá uma nota de 0 a 100 para ligações que caem logo (de números fora da agenda) e aprende com o que você bloqueia ou ignora. Se for desligado, nenhum aviso é feito.",
+                "Aprende quais começos de número costumam ser spam para você. Ação automática: bloquear o grupo (prefixo).",
+                "Percebe vários números parecidos ligando na mesma hora. Ação automática: bloquear o grupo (prefixo)."
+            )
+            AppCard {
+                SwitchRow(
+                    title = "Avisar sobre ligações suspeitas",
+                    subtitle = "Quando uma ligação cai logo, o app dá uma nota e pergunta se você quer bloquear. Tudo roda no aparelho, nada é enviado.",
+                    checked = ligada,
+                    onChange = { ligada = it; com.willian.escudo.data.IaConfig.ligada(ctx, it) }
+                )
+                for (i in 0..2) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(nomes[i], fontWeight = FontWeight.SemiBold)
+                    Text(descs[i], style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    SwitchRow(
+                        title = "Ativa",
+                        checked = ativa[i],
+                        onChange = { ativa[i] = it; com.willian.escudo.data.IaConfig.ativa(ctx, i, it) }
+                    )
+                    SwitchRow(
+                        title = "Agir sozinha, sem perguntar",
+                        subtitle = "Desligado: sempre pergunta antes de bloquear. Ligado: bloqueia e avisa, com botão Desfazer.",
+                        checked = auto[i],
+                        onChange = { auto[i] = it; com.willian.escudo.data.IaConfig.auto(ctx, i, it) }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Desligou em até ${seg.toInt()} s conta como \"desligou logo\"", style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Slider(
+                    value = seg, onValueChange = { seg = Math.round(it).toFloat(); com.willian.escudo.data.IaConfig.segundos(ctx, seg.toInt()) },
+                    valueRange = 1f..10f, steps = 8
+                )
+                Text("Perguntar a partir da nota ${limPerg.toInt()}", style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Slider(
+                    value = limPerg, onValueChange = { limPerg = Math.round(it).toFloat(); com.willian.escudo.data.IaConfig.limitePerguntar(ctx, limPerg.toInt()) },
+                    valueRange = 20f..95f
+                )
+                Text("Nota para agir sozinha: ${limAuto.toInt()} (só vale se o automático estiver ligado)", style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Slider(
+                    value = limAuto, onValueChange = { limAuto = Math.round(it).toFloat(); com.willian.escudo.data.IaConfig.limiteAuto(ctx, limAuto.toInt()) },
+                    valueRange = 50f..100f
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        com.willian.escudo.call.Suspeita.mostrar(
+                            ctx,
+                            com.willian.escudo.data.Veredito(
+                                "11999990000", "11999990000", "1199999", 72,
+                                listOf("Desligou em 2s depois de atendida", "Sem histórico com este número", "3 números do mesmo grupo ligaram na última hora"),
+                                DoubleArray(0), null, true
+                            )
+                        )
+                    }) { Text("Testar aviso") }
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        com.willian.escudo.data.IaConfig.reiniciarAprendizado(ctx)
+                        aviso("Aprendizado reiniciado")
+                    }) { Text("Reiniciar aprendizado") }
+                }
+            }
+        }
         item { SectionLabel("Testar") }
         item {
             var numSim by remember { mutableStateOf("11999990000") }

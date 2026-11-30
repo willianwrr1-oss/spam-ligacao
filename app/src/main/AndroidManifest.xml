@@ -67,6 +67,20 @@
             android:taskAffinity=""
             android:turnScreenOn="true" />
 
+        <activity
+            android:name=".call.SuspeitaActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:turnScreenOn="true" />
+
+        <receiver
+            android:name=".call.SuspeitaReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".call.SimulacaoReceiver"
             android:exported="false" />

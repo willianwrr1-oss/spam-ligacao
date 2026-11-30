@@ -40,6 +40,7 @@ class CallService : InCallService() {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        CallManager.fim(this, call)
         CallManager.remover(call)
     }
 

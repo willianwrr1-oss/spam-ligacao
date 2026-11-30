@@ -33,7 +33,19 @@ object CallManager {
         service?.let { CallNotifier.atualizar(it) }
     }
 
+    private val inicioToque = HashMap<Call, Long>()
+
+    /** Quando uma chamada recebida termina, passa para a análise de suspeita. */
+    fun fim(ctx: android.content.Context, c: Call) {
+        val ini = inicioToque.remove(c) ?: return
+        try {
+            Suspeita.fimDaChamada(ctx, c, ini)
+        } catch (e: Exception) {
+        }
+    }
+
     fun adicionar(c: Call) {
+        if (estado(c) == Call.STATE_RINGING) inicioToque[c] = System.currentTimeMillis()
         c.registerCallback(callback)
         calls.value = calls.value + c
         mudou()

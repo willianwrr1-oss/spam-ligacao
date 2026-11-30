@@ -154,3 +154,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.21.2
 - Editar contato fiel ao layout "campos que se abrem": sem títulos de seção, tipo do telefone/e-mail em caixa própria ao lado do campo, botões "+" quebrando linha, remover só aparece quando há mais de um telefone.
+
+## 1.21.3
+- Corrige erro de compilação (import indevido) na tela de editar contato.

@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,11 +81,20 @@ fun FundoChamada(conteudo: @Composable () -> Unit) {
         errorContainer = Color(0xFF8E1F33),
         onErrorContainer = Color.White
     )
+    val cfg by com.willian.escudo.data.Store.settings.collectAsState()
+    val noturno = when (cfg.themeMode) {
+        1 -> false
+        2, 3 -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
     MaterialTheme(colorScheme = esquema, typography = MaterialTheme.typography) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(RoxoTopo, Color(0xFF4B2A8A), RoxoFundo)))
+                .background(
+                    if (noturno) Brush.verticalGradient(listOf(Color.Black, Color.Black))
+                    else Brush.verticalGradient(listOf(RoxoTopo, Color(0xFF4B2A8A), RoxoFundo))
+                )
         ) {
             conteudo()
         }

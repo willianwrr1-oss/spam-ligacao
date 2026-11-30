@@ -125,3 +125,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.17.0
 - Novo visual da chamada (fundo roxo em degradê, ondas animadas ao redor da foto do contato, barra de deslizar para atender/recusar, grade de controles) mantendo origem, análise e bloqueios; Recentes com foto, busca e dia da semana.
+
+## 1.18.0
+- Teclado: chip Chip 1 / Chip 2 em barra no topo (sem Automático), botão Ligar com o chip escolhido, 4 estilos de teclado à escolha em Ajustes. Tela de ligação preta no modo noturno.

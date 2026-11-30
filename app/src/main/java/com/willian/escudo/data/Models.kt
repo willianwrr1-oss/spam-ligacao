@@ -146,7 +146,9 @@ data class AppSettings(
     /** Números dos chips digitados pelo usuário (JSON: chave do chip -> número). */
     val numerosChips: String = "",
     /** Rótulos dos chips digitados pelo usuário, ex. "Vivo" (JSON: chave do chip -> rótulo). */
-    val rotulosChips: String = ""
+    val rotulosChips: String = "",
+    /** Estilo do teclado do discador: 0 redondo, 1 linhas, 2 contorno, 3 pílulas. */
+    val estiloTeclado: Int = 1
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("masterOn", masterOn)
@@ -160,6 +162,7 @@ data class AppSettings(
         put("simEscolhido", simEscolhido)
         put("numerosChips", numerosChips)
         put("rotulosChips", rotulosChips)
+        put("estiloTeclado", estiloTeclado)
     }
 
     companion object {
@@ -174,7 +177,8 @@ data class AppSettings(
             dynamicColor = o.optBoolean("dynamicColor", false),
             simEscolhido = o.optString("simEscolhido", ""),
             numerosChips = o.optString("numerosChips", ""),
-            rotulosChips = o.optString("rotulosChips", "")
+            rotulosChips = o.optString("rotulosChips", ""),
+            estiloTeclado = o.optInt("estiloTeclado", 1)
         )
     }
 }

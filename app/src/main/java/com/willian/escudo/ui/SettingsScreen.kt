@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -197,6 +198,39 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
 
+        item { SectionLabel("Teclado do discador") }
+        item {
+            val estilos = listOf(
+                "Redondo" to "Teclas redondas preenchidas",
+                "Linhas" to "Grade com linhas finas, sem fundo",
+                "Contorno" to "Teclas redondas só com contorno",
+                "Pílulas" to "Teclas largas em formato de pílula"
+            )
+            AppCard {
+                Text("Escolha o estilo das teclas na tela de teclado.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                estilos.chunked(2).forEachIndexed { linha, par ->
+                    Row(Modifier.fillMaxWidth().padding(top = if (linha == 0) 0.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        par.forEachIndexed { j, (nome, desc) ->
+                            val idx = linha * 2 + j
+                            val sel = st.estiloTeclado == idx
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (sel) cs.primary.copy(alpha = 0.14f) else cs.surfaceContainerHigh)
+                                    .border(if (sel) 1.5.dp else 0.dp, if (sel) cs.primary else Color.Transparent, RoundedCornerShape(14.dp))
+                                    .clickable { Store.updateSettings { it.copy(estiloTeclado = idx) } }
+                                    .padding(12.dp)
+                            ) {
+                                Text(nome, fontWeight = FontWeight.SemiBold, color = if (sel) cs.primary else cs.onSurface)
+                                Text(desc, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item { SectionLabel("Telefone") }
         item {
             AppCard {

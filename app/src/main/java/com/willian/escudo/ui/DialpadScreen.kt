@@ -7,6 +7,7 @@ import android.app.role.RoleManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import android.telephony.TelephonyManager
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -92,20 +93,26 @@ private fun posNoTexto(exibido: String, k: Int): Int {
     return exibido.length
 }
 
-/** Teclado numérico reaproveitado no discador e na tela de chamada (tons DTMF). */
+/**
+ * Teclado numérico reaproveitado no discador e na tela de chamada (tons DTMF).
+ * estilo: 0 redondo, 1 linhas, 2 contorno, 3 pílulas.
+ */
 @Composable
 fun Keypad(
     aoTocar: (Char) -> Unit,
     aoSegurarZero: (() -> Unit)? = null,
-    tamanho: Int = 76
+    tamanho: Int = 76,
+    estilo: Int = 0
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val largo = estilo == 1 || estilo == 3
+    Column(verticalArrangement = Arrangement.spacedBy(if (estilo == 1) 0.dp else if (estilo == 3) 8.dp else 10.dp)) {
         TECLAS.chunked(3).forEach { linha ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = if (largo) Arrangement.spacedBy(if (estilo == 3) 8.dp else 0.dp) else Arrangement.SpaceEvenly
+            ) {
                 linha.forEach { (d, letras) ->
-                    Tecla(d, letras, tamanho, aoTocar) {
-                        if (d == "0") aoSegurarZero?.invoke()
-                    }
+                    Tecla(estilo, d, letras, tamanho, aoTocar, { if (d == "0") aoSegurarZero?.invoke() }, Modifier.then(if (largo) Modifier.weight(1f) else Modifier))
                 }
             }
         }
@@ -114,38 +121,77 @@ fun Keypad(
 
 @Composable
 private fun Tecla(
+    estilo: Int,
     digito: String,
     letras: String,
     tamanho: Int,
     aoTocar: (Char) -> Unit,
-    aoSegurar: () -> Unit
+    aoSegurar: () -> Unit,
+    modificador: Modifier
 ) {
-    Box(
-        Modifier
-            .size(tamanho.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .pointerInput(digito) {
-                detectTapGestures(
-                    onTap = { aoTocar(digito[0]) },
-                    onLongPress = { aoSegurar() }
-                )
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                digito,
-                fontSize = if (tamanho >= 70) 28.sp else 24.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (letras.isNotEmpty()) {
-                Text(
-                    letras,
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    val cs = MaterialTheme.colorScheme
+    val toque = Modifier.pointerInput(digito) {
+        detectTapGestures(onTap = { aoTocar(digito[0]) }, onLongPress = { aoSegurar() })
+    }
+    when (estilo) {
+        1 -> {
+            val linha = cs.outlineVariant
+            Box(
+                modificador
+                    .height((tamanho * 0.78f).dp)
+                    .drawBehind {
+                        val w = 0.6.dp.toPx()
+                        drawLine(linha, Offset(0f, size.height), Offset(size.width, size.height), w)
+                        drawLine(linha, Offset(size.width, 0f), Offset(size.width, size.height), w)
+                    }
+                    .then(toque),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(digito, fontSize = 26.sp, fontWeight = FontWeight.Normal, color = cs.onSurface)
+                    if (letras.isNotEmpty()) Text(letras, fontSize = 8.sp, color = cs.onSurfaceVariant)
+                }
+            }
+        }
+        3 -> {
+            Box(
+                modificador
+                    .height((tamanho * 0.58f).dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(cs.surfaceContainerHigh)
+                    .then(toque),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(digito, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = cs.onSurface)
+                    if (letras.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(letras, fontSize = 8.sp, color = cs.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        else -> {
+            Box(
+                modificador
+                    .size(tamanho.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (estilo == 2) Modifier.border(1.4.dp, cs.outline, CircleShape)
+                        else Modifier.background(cs.surfaceContainerHigh)
+                    )
+                    .then(toque),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        digito,
+                        fontSize = if (tamanho >= 70) 28.sp else 24.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = cs.onSurface
+                    )
+                    if (letras.isNotEmpty()) Text(letras, fontSize = 9.sp, color = cs.onSurfaceVariant)
+                }
             }
         }
     }
@@ -173,6 +219,12 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
             ctx.getSystemService(TelephonyManager::class.java).phoneCount >= 2
         } catch (e: Exception) {
             false
+        }
+    }
+
+    LaunchedEffect(chips, st.simEscolhido) {
+        if (chips.size >= 2 && chips.none { it.chave == st.simEscolhido }) {
+            Store.updateSettings { x -> x.copy(simEscolhido = chips[0].chave) }
         }
     }
 
@@ -247,6 +299,28 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
             }
         }
 
+        if (chips.size >= 2) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(cs.surfaceContainerHigh)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                chips.forEach { c ->
+                    SegmentoChip(c.nome, c.detalhe, st.simEscolhido == c.chave) {
+                        Store.updateSettings { s -> s.copy(simEscolhido = c.chave) }
+                    }
+                }
+            }
+            TextButton(
+                onClick = { editandoChips = true },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Nome e número dos chips", style = MaterialTheme.typography.labelMedium) }
+        }
+
         Spacer(Modifier.weight(1f))
 
         sugestoes.forEach { (nome, num) ->
@@ -318,27 +392,7 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
             Spacer(Modifier.height(8.dp))
         }
 
-        if (chips.size >= 2) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                BotaoChip("Automático", "", st.simEscolhido.isBlank(), 0.75f) {
-                    Store.updateSettings { s -> s.copy(simEscolhido = "") }
-                }
-                chips.forEach { c ->
-                    BotaoChip(c.nome, c.detalhe, st.simEscolhido == c.chave, 1f) {
-                        Store.updateSettings { s -> s.copy(simEscolhido = c.chave) }
-                    }
-                }
-            }
-            TextButton(
-                onClick = { editandoChips = true },
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-            ) { Text("Nome e número dos chips", style = MaterialTheme.typography.labelMedium) }
-        } else if (doisChips && !temEstado) {
+        if (chips.size < 2 && doisChips && !temEstado) {
             TextButton(onClick = {
                 simPerm.launch(
                     arrayOf(
@@ -355,7 +409,9 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
 
         Keypad(
             aoTocar = { inserir(it) },
-            aoSegurarZero = { inserir('+') }
+            aoSegurarZero = { inserir('+') },
+            tamanho = if (st.estiloTeclado == 0 || st.estiloTeclado == 2) 72 else 70,
+            estilo = st.estiloTeclado
         )
 
         Spacer(Modifier.height(14.dp))
@@ -401,10 +457,13 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                     }
                 }
             }
-            Box(
+            val chipSel = chips.firstOrNull { it.chave == st.simEscolhido }
+            Row(
                 Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
+                    .weight(1f)
+                    .padding(horizontal = 6.dp)
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(27.dp))
                     .background(Verde)
                     .clickable {
                         if (numero.isNotBlank()) {
@@ -412,13 +471,22 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
                             else ligarPerm.launch(Manifest.permission.CALL_PHONE)
                         }
                     },
-                contentAlignment = Alignment.Center
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     Icons.Filled.Call,
                     contentDescription = "Ligar",
                     tint = androidx.compose.ui.graphics.Color.White,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (chips.size >= 2 && chipSel != null) "Ligar com ${chipSel.nome}" else "Ligar",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    maxLines = 1
                 )
             }
             Box(
@@ -456,29 +524,27 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
 
 
 @Composable
-private fun RowScope.BotaoChip(titulo: String, detalhe: String, selecionado: Boolean, peso: Float, aoClicar: () -> Unit) {
+private fun RowScope.SegmentoChip(titulo: String, detalhe: String, selecionado: Boolean, aoClicar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val cor = if (selecionado) cs.primary else cs.onSurfaceVariant
+    val duasLinhas = detalhe.count { it.isDigit() } > 6
     Column(
         Modifier
-            .weight(peso)
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selecionado) cs.primary.copy(alpha = 0.16f) else cs.surfaceContainerHigh)
+            .weight(1f)
+            .clip(RoundedCornerShape(21.dp))
+            .then(if (selecionado) Modifier.background(cs.surface).border(1.dp, cs.primary.copy(alpha = 0.5f), RoundedCornerShape(21.dp)) else Modifier)
             .clickable(onClick = aoClicar)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = if (duasLinhas) 6.dp else 11.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val cor = if (selecionado) cs.primary else cs.onSurfaceVariant
-        Text(
-            titulo,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selecionado) FontWeight.SemiBold else FontWeight.Normal,
-            color = cor,
-            maxLines = 1
-        )
-        if (detalhe.isNotBlank()) {
+        if (duasLinhas) {
+            Text(titulo, style = MaterialTheme.typography.labelLarge, fontWeight = if (selecionado) FontWeight.SemiBold else FontWeight.Normal, color = cor, maxLines = 1)
+            Text(detalhe, fontSize = 12.sp, color = cor, maxLines = 1)
+        } else {
             Text(
-                detalhe,
-                fontSize = 12.sp,
+                if (detalhe.isBlank()) titulo else "$titulo · $detalhe",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selecionado) FontWeight.SemiBold else FontWeight.Normal,
                 color = cor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

@@ -74,3 +74,78 @@ fun abrirMensagem(ctx: Context, numero: String) {
     } catch (e: Exception) {
     }
 }
+
+
+/** Número só com dígitos e DDI, no formato que o WhatsApp espera (assume Brasil quando não há +). */
+fun numeroParaZap(numero: String): String {
+    val t = numeroParaTeclado(numero)
+    val d = t.filter { it.isDigit() }
+    return if (t.startsWith("+")) d else "55$d"
+}
+
+private val PACOTES_ZAP = listOf("com.whatsapp", "com.whatsapp.w4b")
+
+fun temWhatsApp(ctx: Context): Boolean = PACOTES_ZAP.any {
+    try {
+        ctx.packageManager.getPackageInfo(it, 0); true
+    } catch (e: Exception) {
+        false
+    }
+}
+
+/** Abre a conversa do WhatsApp com o número. */
+fun abrirConversaZap(ctx: Context, numero: String) {
+    val uri = Uri.parse("https://wa.me/" + numeroParaZap(numero))
+    for (pacote in PACOTES_ZAP + listOf<String?>(null)) {
+        try {
+            val i = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (pacote != null) i.setPackage(pacote)
+            ctx.startActivity(i)
+            return
+        } catch (e: Exception) {
+        }
+    }
+    android.widget.Toast.makeText(ctx, "WhatsApp não encontrado", android.widget.Toast.LENGTH_SHORT).show()
+}
+
+/**
+ * Chamada de voz ou vídeo pelo WhatsApp. Usa a linha do contato que o próprio WhatsApp cria na agenda;
+ * se o contato não estiver ligado ao WhatsApp, abre a conversa.
+ */
+fun chamarPeloZap(ctx: Context, contatoId: Long, numero: String, video: Boolean) {
+    val mime = if (video) "vnd.android.cursor.item/vnd.com.whatsapp.video.call"
+    else "vnd.android.cursor.item/vnd.com.whatsapp.voip.call"
+    try {
+        ctx.contentResolver.query(
+            android.provider.ContactsContract.Data.CONTENT_URI,
+            arrayOf(android.provider.ContactsContract.Data._ID),
+            android.provider.ContactsContract.Data.CONTACT_ID + "=? AND " +
+                android.provider.ContactsContract.Data.MIMETYPE + "=?",
+            arrayOf(contatoId.toString(), mime),
+            null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                val uri = android.content.ContentUris.withAppendedId(
+                    android.provider.ContactsContract.Data.CONTENT_URI, c.getLong(0)
+                )
+                for (pacote in PACOTES_ZAP) {
+                    try {
+                        ctx.startActivity(
+                            Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, mime)
+                                .setPackage(pacote)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                        return
+                    } catch (e: Exception) {
+                    }
+                }
+            }
+        }
+    } catch (e: Exception) {
+    }
+    android.widget.Toast.makeText(
+        ctx, "Este contato não está ligado ao WhatsApp; abrindo a conversa", android.widget.Toast.LENGTH_LONG
+    ).show()
+    abrirConversaZap(ctx, numero)
+}

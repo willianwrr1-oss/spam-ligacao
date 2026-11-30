@@ -8,7 +8,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -109,6 +113,7 @@ fun EditarContatoDialog(
     Formulario(completo, aoFechar, aoSalvo)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Formulario(
     c: ContactsRepo.ContatoCompleto,
@@ -140,7 +145,10 @@ private fun Formulario(
     val enderecos = remember { mutableStateListOf<Rotulado>().also { it.addAll(c.enderecos) } }
     val sites = remember { mutableStateListOf<Rotulado>().also { it.addAll(c.sites) } }
 
-    var verNomes by remember { mutableStateOf(listOf(c.prefixo, c.meio, c.sufixo, c.apelido).any { it.isNotBlank() }) }
+    var verPrefixo by remember { mutableStateOf(c.prefixo.isNotBlank()) }
+    var verMeio by remember { mutableStateOf(c.meio.isNotBlank()) }
+    var verSufixo by remember { mutableStateOf(c.sufixo.isNotBlank()) }
+    var verApelido by remember { mutableStateOf(c.apelido.isNotBlank()) }
     var verEmpresa by remember { mutableStateOf(c.empresa.isNotBlank() || c.cargo.isNotBlank()) }
     var verAniversario by remember { mutableStateOf(c.aniversario.isNotBlank()) }
     var verNotas by remember { mutableStateOf(c.nota.isNotBlank()) }
@@ -299,29 +307,23 @@ private fun Formulario(
                     Spacer(Modifier.height(4.dp))
                     Campo(nome, { nome = it }, "Nome")
                     Campo(sobrenome, { sobrenome = it }, "Sobrenome")
-                    if (verNomes) {
-                        Campo(prefixo, { prefixo = it }, "Prefixo (Dr., Sra....)")
-                        Campo(meio, { meio = it }, "Nome do meio")
-                        Campo(sufixo, { sufixo = it }, "Sufixo (Jr., Filho...)")
-                        Campo(apelido, { apelido = it }, "Apelido")
-                    }
-
-                    Secao("Telefones")
+                    if (verPrefixo) Campo(prefixo, { prefixo = it }, "Prefixo (Dr., Sra....)")
+                    if (verMeio) Campo(meio, { meio = it }, "Nome do meio")
+                    if (verSufixo) Campo(sufixo, { sufixo = it }, "Sufixo (Jr., Filho...)")
+                    if (verApelido) Campo(apelido, { apelido = it }, "Apelido")
                     telefones.forEachIndexed { i, t ->
                         LinhaRotulada(
                             t, "Telefone", TIPOS_FONE, KeyboardType.Phone,
-                            { telefones[i] = it }, { telefones.removeAt(i) }
+                            { telefones[i] = it }, { telefones.removeAt(i) }, telefones.size > 1
                         )
                     }
                     BotaoAdicionar("Adicionar telefone") { telefones.add(Rotulado("", 2)) }
 
                     if (verEmpresa) {
-                        Secao("Empresa")
                         Campo(empresa, { empresa = it }, "Empresa")
                         Campo(cargo, { cargo = it }, "Cargo")
                     }
                     if (emails.isNotEmpty()) {
-                        Secao("E-mails")
                         emails.forEachIndexed { i, t ->
                             LinhaRotulada(
                                 t, "E-mail", TIPOS_EMAIL, KeyboardType.Email,
@@ -331,7 +333,6 @@ private fun Formulario(
                         BotaoAdicionar("Adicionar e-mail") { emails.add(Rotulado("", 1)) }
                     }
                     if (enderecos.isNotEmpty()) {
-                        Secao("Endereços")
                         enderecos.forEachIndexed { i, t ->
                             LinhaRotulada(
                                 t, "Endereço", TIPOS_END, KeyboardType.Text,
@@ -341,7 +342,6 @@ private fun Formulario(
                         BotaoAdicionar("Adicionar endereço") { enderecos.add(Rotulado("", 1)) }
                     }
                     if (sites.isNotEmpty()) {
-                        Secao("Sites")
                         sites.forEachIndexed { i, t ->
                             LinhaRotulada(
                                 t, "Site", emptyList(), KeyboardType.Uri,
@@ -351,11 +351,9 @@ private fun Formulario(
                         BotaoAdicionar("Adicionar site") { sites.add(Rotulado("", 1)) }
                     }
                     if (verAniversario) {
-                        Secao("Aniversário")
                         Campo(aniversario, { aniversario = it }, "dd/mm/aaaa ou dd/mm", KeyboardType.Number)
                     }
                     if (verNotas) {
-                        Secao("Notas")
                         OutlinedTextField(
                             value = nota,
                             onValueChange = { nota = it },
@@ -365,7 +363,6 @@ private fun Formulario(
                         )
                     }
                     if (verToque) {
-                        Secao("Toque")
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -397,13 +394,18 @@ private fun Formulario(
                         }
                     }
 
-                    val faltam = !verNomes || !verEmpresa || emails.isEmpty() || enderecos.isEmpty() ||
+                    val faltam = !verPrefixo || !verMeio || !verSufixo || !verApelido || !verEmpresa || emails.isEmpty() || enderecos.isEmpty() ||
                         sites.isEmpty() || !verAniversario || !verNotas || !verToque
                     if (faltam) {
-                        Secao("Adicionar campo")
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Text(
+                            "Adicionar campo",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (!verEmpresa) Chip("+ Empresa", false, { verEmpresa = true })
                             if (emails.isEmpty()) Chip("+ E-mail", false, { emails.add(Rotulado("", 1)) })
@@ -411,7 +413,10 @@ private fun Formulario(
                             if (sites.isEmpty()) Chip("+ Site", false, { sites.add(Rotulado("", 1)) })
                             if (!verAniversario) Chip("+ Aniversário", false, { verAniversario = true })
                             if (!verNotas) Chip("+ Notas", false, { verNotas = true })
-                            if (!verNomes) Chip("+ Mais nomes", false, { verNomes = true })
+                            if (!verApelido) Chip("+ Apelido", false, { verApelido = true })
+                            if (!verMeio) Chip("+ Nome do meio", false, { verMeio = true })
+                            if (!verPrefixo) Chip("+ Prefixo", false, { verPrefixo = true })
+                            if (!verSufixo) Chip("+ Sufixo", false, { verSufixo = true })
                             if (!verToque) Chip("+ Toque", false, { verToque = true })
                         }
                     }
@@ -505,7 +510,8 @@ private fun LinhaRotulada(
     tipos: List<Pair<Int, String>>,
     teclado: KeyboardType,
     aoMudar: (Rotulado) -> Unit,
-    aoRemover: () -> Unit
+    aoRemover: () -> Unit,
+    podeRemover: Boolean = true
 ) {
     var menu by remember { mutableStateOf(false) }
     val nomeTipo = if (tipos.isEmpty()) "" else if (item.tipo == 0 && item.rotulo.isNotBlank()) {
@@ -513,7 +519,7 @@ private fun LinhaRotulada(
     } else {
         tipos.firstOrNull { it.first == item.tipo }?.second ?: "Outro"
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = item.valor,
             onValueChange = { aoMudar(item.copy(valor = it)) },
@@ -523,11 +529,17 @@ private fun LinhaRotulada(
             modifier = Modifier.weight(1f)
         )
         if (tipos.isNotEmpty()) {
-            Box {
-                TextButton(onClick = { menu = true }) {
-                    Text(nomeTipo, maxLines = 1)
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                }
+            Box(Modifier.width(124.dp)) {
+                OutlinedTextField(
+                    value = nomeTipo,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    label = { Text("Tipo") },
+                    trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(Modifier.matchParentSize().clickable { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     tipos.forEach { (id, nome) ->
                         DropdownMenuItem(
@@ -541,8 +553,10 @@ private fun LinhaRotulada(
                 }
             }
         }
-        IconButton(onClick = aoRemover) {
-            Icon(Icons.Filled.Close, contentDescription = "Remover")
+        if (podeRemover) {
+            IconButton(onClick = aoRemover) {
+                Icon(Icons.Filled.Close, contentDescription = "Remover")
+            }
         }
     }
 }

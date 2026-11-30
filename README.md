@@ -147,3 +147,10 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.21.0
 - Detalhes do contato em tela cheia (perfil clássico): avatar grande, ações circulares (ligar, mensagem, vídeo, e-mail), telefones com botões de chip 1/2, informações e excluir.
 - Editar contato com campos que se abrem: só nome, sobrenome e telefones aparecem de início; os demais entram pelos botões "+ Empresa, E-mail, Endereço, Site, Aniversário, Notas, Mais nomes, Toque". Tipo do telefone/e-mail ao lado do campo; botão Salvar preenchido.
+
+## 1.21.1
+- Editar contato: campos de nome (prefixo, meio, sufixo, apelido) só aparecem quando preenchidos ou escolhidos pelos botões "+".
+- Detalhes: "Mensagem" pergunta SMS ou WhatsApp (abre a conversa com o número); novo botão "WhatsApp" com conversa, chamada de voz e chamada de vídeo (usa a ligação que o WhatsApp registra no contato; se não houver, abre a conversa).
+
+## 1.21.2
+- Editar contato fiel ao layout "campos que se abrem": sem títulos de seção, tipo do telefone/e-mail em caixa própria ao lado do campo, botões "+" quebrando linha, remover só aparece quando há mais de um telefone.

@@ -37,6 +37,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -444,6 +445,31 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
             value = withContext(Dispatchers.IO) { ContactsRepo.numeros(ctx, c.id) }
         }
         val cs = MaterialTheme.colorScheme
+        var escolha by remember(c.id) { mutableStateOf(0) }
+        val zapOk = remember { temWhatsApp(ctx) }
+        val numeroEscolha = numeros.firstOrNull()?.numero
+        if (escolha != 0 && numeroEscolha != null) {
+            AlertDialog(
+                onDismissRequest = { escolha = 0 },
+                title = { Text(if (escolha == 1) "Enviar mensagem" else "WhatsApp") },
+                text = {
+                    Column {
+                        Text(c.nome + " · " + numeroEscolha, color = cs.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        if (escolha == 1) {
+                            TextButton(onClick = { escolha = 0; abrirMensagem(ctx, numeroEscolha) }) { Text("SMS") }
+                            TextButton(onClick = { escolha = 0; abrirConversaZap(ctx, numeroEscolha) }) { Text("WhatsApp") }
+                        } else {
+                            TextButton(onClick = { escolha = 0; abrirConversaZap(ctx, numeroEscolha) }) { Text("Abrir conversa") }
+                            TextButton(onClick = { escolha = 0; chamarPeloZap(ctx, c.id, numeroEscolha, false) }) { Text("Chamada de voz") }
+                            TextButton(onClick = { escolha = 0; chamarPeloZap(ctx, c.id, numeroEscolha, true) }) { Text("Chamada de vídeo") }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { escolha = 0 }) { Text("Cancelar") } }
+            )
+        }
         Dialog(
             onDismissRequest = { aberto = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -502,7 +528,13 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
                                 }
                             }
                             AcaoCircular(Icons.Filled.Message, "Mensagem", cs.onSurfaceVariant) {
-                                numeros.firstOrNull()?.let { abrirMensagem(ctx, it.numero) }
+                                if (numeros.isEmpty()) return@AcaoCircular
+                                if (zapOk) escolha = 1 else abrirMensagem(ctx, numeros.first().numero)
+                            }
+                            if (zapOk) {
+                                AcaoCircular(Icons.Filled.Chat, "WhatsApp", androidx.compose.ui.graphics.Color(0xFF25D366)) {
+                                    if (numeros.isNotEmpty()) escolha = 2
+                                }
                             }
                             AcaoCircular(Icons.Filled.Edit, "Editar", cs.onSurfaceVariant) {
                                 editando = c

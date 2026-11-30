@@ -7,6 +7,13 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,6 +140,12 @@ private fun Formulario(
     val enderecos = remember { mutableStateListOf<Rotulado>().also { it.addAll(c.enderecos) } }
     val sites = remember { mutableStateListOf<Rotulado>().also { it.addAll(c.sites) } }
 
+    var verNomes by remember { mutableStateOf(listOf(c.prefixo, c.meio, c.sufixo, c.apelido).any { it.isNotBlank() }) }
+    var verEmpresa by remember { mutableStateOf(c.empresa.isNotBlank() || c.cargo.isNotBlank()) }
+    var verAniversario by remember { mutableStateOf(c.aniversario.isNotBlank()) }
+    var verNotas by remember { mutableStateOf(c.nota.isNotBlank()) }
+    var verToque by remember { mutableStateOf(c.toque != null) }
+
     var erro by remember { mutableStateOf<String?>(null) }
     var descartar by remember { mutableStateOf(false) }
     var excluindo by remember { mutableStateOf(false) }
@@ -226,7 +239,11 @@ private fun Formulario(
                             tint = if (favorito) Ambar else cs.onSurfaceVariant
                         )
                     }
-                    TextButton(onClick = { salvar() }, enabled = !salvando) {
+                    Button(
+                        onClick = { salvar() },
+                        enabled = !salvando,
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
                         Text(if (salvando) "Salvando…" else "Salvar", fontWeight = FontWeight.Bold)
                     }
                 }
@@ -238,11 +255,38 @@ private fun Formulario(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "Salvo em: ${c.conta}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant
-                    )
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val ini = (nome.firstOrNull() ?: sobrenome.firstOrNull() ?: '#').uppercaseChar()
+                        Box(
+                            Modifier
+                                .size(84.dp)
+                                .clip(CircleShape)
+                                .background(cs.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                if (ini.isLetter()) ini.toString() else "#",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onPrimaryContainer
+                            )
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(cs.surfaceContainerHigh)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Salvo em ${c.conta}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                    }
                     if (c.outrosCadastros > 0) {
                         Text(
                             "Este contato tem mais ${c.outrosCadastros} cadastro(s) unido(s) (outra conta ou cópia). " +
@@ -252,17 +296,15 @@ private fun Formulario(
                         )
                     }
 
-                    Secao("Nome")
-                    Campo(prefixo, { prefixo = it }, "Prefixo (Dr., Sra....)")
+                    Spacer(Modifier.height(4.dp))
                     Campo(nome, { nome = it }, "Nome")
-                    Campo(meio, { meio = it }, "Nome do meio")
                     Campo(sobrenome, { sobrenome = it }, "Sobrenome")
-                    Campo(sufixo, { sufixo = it }, "Sufixo (Jr., Filho...)")
-                    Campo(apelido, { apelido = it }, "Apelido")
-
-                    Secao("Empresa")
-                    Campo(empresa, { empresa = it }, "Empresa")
-                    Campo(cargo, { cargo = it }, "Cargo")
+                    if (verNomes) {
+                        Campo(prefixo, { prefixo = it }, "Prefixo (Dr., Sra....)")
+                        Campo(meio, { meio = it }, "Nome do meio")
+                        Campo(sufixo, { sufixo = it }, "Sufixo (Jr., Filho...)")
+                        Campo(apelido, { apelido = it }, "Apelido")
+                    }
 
                     Secao("Telefones")
                     telefones.forEachIndexed { i, t ->
@@ -273,71 +315,104 @@ private fun Formulario(
                     }
                     BotaoAdicionar("Adicionar telefone") { telefones.add(Rotulado("", 2)) }
 
-                    Secao("E-mails")
-                    emails.forEachIndexed { i, t ->
-                        LinhaRotulada(
-                            t, "E-mail", TIPOS_EMAIL, KeyboardType.Email,
-                            { emails[i] = it }, { emails.removeAt(i) }
-                        )
+                    if (verEmpresa) {
+                        Secao("Empresa")
+                        Campo(empresa, { empresa = it }, "Empresa")
+                        Campo(cargo, { cargo = it }, "Cargo")
                     }
-                    BotaoAdicionar("Adicionar e-mail") { emails.add(Rotulado("", 1)) }
-
-                    Secao("Endereços")
-                    enderecos.forEachIndexed { i, t ->
-                        LinhaRotulada(
-                            t, "Endereço", TIPOS_END, KeyboardType.Text,
-                            { enderecos[i] = it }, { enderecos.removeAt(i) }
-                        )
-                    }
-                    BotaoAdicionar("Adicionar endereço") { enderecos.add(Rotulado("", 1)) }
-
-                    Secao("Sites")
-                    sites.forEachIndexed { i, t ->
-                        LinhaRotulada(
-                            t, "Site", emptyList(), KeyboardType.Uri,
-                            { sites[i] = it }, { sites.removeAt(i) }
-                        )
-                    }
-                    BotaoAdicionar("Adicionar site") { sites.add(Rotulado("", 1)) }
-
-                    Secao("Outros")
-                    Campo(aniversario, { aniversario = it }, "Aniversário (dd/mm/aaaa ou dd/mm)", KeyboardType.Number)
-                    OutlinedTextField(
-                        value = nota,
-                        onValueChange = { nota = it },
-                        label = { Text("Notas") },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Secao("Toque")
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Toque personalizado", fontWeight = FontWeight.Medium)
-                            Text(
-                                nomeDoToque(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant
+                    if (emails.isNotEmpty()) {
+                        Secao("E-mails")
+                        emails.forEachIndexed { i, t ->
+                            LinhaRotulada(
+                                t, "E-mail", TIPOS_EMAIL, KeyboardType.Email,
+                                { emails[i] = it }, { emails.removeAt(i) }
                             )
                         }
-                        TextButton(onClick = {
-                            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Toque deste contato")
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                            toque?.let { t -> intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(t)) }
-                            try {
-                                seletorToque.launch(intent)
-                            } catch (e: Exception) {
-                                Toast.makeText(ctx, "Seletor de toques indisponível", Toast.LENGTH_SHORT).show()
+                        BotaoAdicionar("Adicionar e-mail") { emails.add(Rotulado("", 1)) }
+                    }
+                    if (enderecos.isNotEmpty()) {
+                        Secao("Endereços")
+                        enderecos.forEachIndexed { i, t ->
+                            LinhaRotulada(
+                                t, "Endereço", TIPOS_END, KeyboardType.Text,
+                                { enderecos[i] = it }, { enderecos.removeAt(i) }
+                            )
+                        }
+                        BotaoAdicionar("Adicionar endereço") { enderecos.add(Rotulado("", 1)) }
+                    }
+                    if (sites.isNotEmpty()) {
+                        Secao("Sites")
+                        sites.forEachIndexed { i, t ->
+                            LinhaRotulada(
+                                t, "Site", emptyList(), KeyboardType.Uri,
+                                { sites[i] = it }, { sites.removeAt(i) }
+                            )
+                        }
+                        BotaoAdicionar("Adicionar site") { sites.add(Rotulado("", 1)) }
+                    }
+                    if (verAniversario) {
+                        Secao("Aniversário")
+                        Campo(aniversario, { aniversario = it }, "dd/mm/aaaa ou dd/mm", KeyboardType.Number)
+                    }
+                    if (verNotas) {
+                        Secao("Notas")
+                        OutlinedTextField(
+                            value = nota,
+                            onValueChange = { nota = it },
+                            label = { Text("Notas") },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (verToque) {
+                        Secao("Toque")
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Toque personalizado", fontWeight = FontWeight.Medium)
+                                Text(
+                                    nomeDoToque(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
                             }
-                        }) { Text("Escolher") }
-                        if (toque != null) {
-                            TextButton(onClick = { toque = null }) { Text("Padrão") }
+                            TextButton(onClick = {
+                                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Toque deste contato")
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                toque?.let { t -> intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(t)) }
+                                try {
+                                    seletorToque.launch(intent)
+                                } catch (e: Exception) {
+                                    Toast.makeText(ctx, "Seletor de toques indisponível", Toast.LENGTH_SHORT).show()
+                                }
+                            }) { Text("Escolher") }
+                            if (toque != null) {
+                                TextButton(onClick = { toque = null }) { Text("Padrão") }
+                            }
+                        }
+                    }
+
+                    val faltam = !verNomes || !verEmpresa || emails.isEmpty() || enderecos.isEmpty() ||
+                        sites.isEmpty() || !verAniversario || !verNotas || !verToque
+                    if (faltam) {
+                        Secao("Adicionar campo")
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!verEmpresa) Chip("+ Empresa", false, { verEmpresa = true })
+                            if (emails.isEmpty()) Chip("+ E-mail", false, { emails.add(Rotulado("", 1)) })
+                            if (enderecos.isEmpty()) Chip("+ Endereço", false, { enderecos.add(Rotulado("", 1)) })
+                            if (sites.isEmpty()) Chip("+ Site", false, { sites.add(Rotulado("", 1)) })
+                            if (!verAniversario) Chip("+ Aniversário", false, { verAniversario = true })
+                            if (!verNotas) Chip("+ Notas", false, { verNotas = true })
+                            if (!verNomes) Chip("+ Mais nomes", false, { verNomes = true })
+                            if (!verToque) Chip("+ Toque", false, { verToque = true })
                         }
                     }
 
@@ -433,29 +508,24 @@ private fun LinhaRotulada(
     aoRemover: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = item.valor,
-                onValueChange = { aoMudar(item.copy(valor = it)) },
-                label = { Text(rotulo) },
-                singleLine = rotulo != "Endereço",
-                keyboardOptions = KeyboardOptions(keyboardType = teclado),
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = aoRemover) {
-                Icon(Icons.Filled.Close, contentDescription = "Remover")
-            }
-        }
+    val nomeTipo = if (tipos.isEmpty()) "" else if (item.tipo == 0 && item.rotulo.isNotBlank()) {
+        item.rotulo
+    } else {
+        tipos.firstOrNull { it.first == item.tipo }?.second ?: "Outro"
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = item.valor,
+            onValueChange = { aoMudar(item.copy(valor = it)) },
+            label = { Text(rotulo) },
+            singleLine = rotulo != "Endereço",
+            keyboardOptions = KeyboardOptions(keyboardType = teclado),
+            modifier = Modifier.weight(1f)
+        )
         if (tipos.isNotEmpty()) {
-            val nomeTipo = if (item.tipo == 0 && item.rotulo.isNotBlank()) {
-                item.rotulo
-            } else {
-                tipos.firstOrNull { it.first == item.tipo }?.second ?: "Outro"
-            }
             Box {
                 TextButton(onClick = { menu = true }) {
-                    Text(nomeTipo)
+                    Text(nomeTipo, maxLines = 1)
                     Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -470,6 +540,9 @@ private fun LinhaRotulada(
                     }
                 }
             }
+        }
+        IconButton(onClick = aoRemover) {
+            Icon(Icons.Filled.Close, contentDescription = "Remover")
         }
     }
 }

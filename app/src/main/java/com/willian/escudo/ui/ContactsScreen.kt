@@ -37,6 +37,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -437,64 +443,140 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
         val numeros by produceState(emptyList<ContactsRepo.Numero>(), c.id) {
             value = withContext(Dispatchers.IO) { ContactsRepo.numeros(ctx, c.id) }
         }
-        AlertDialog(
+        val cs = MaterialTheme.colorScheme
+        Dialog(
             onDismissRequest = { aberto = null },
-            title = { Text(c.nome) },
-            text = {
-                Column {
-                    numeros.forEach { n ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(n.numero, fontWeight = FontWeight.Medium)
-                                Text(
-                                    n.tipo,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    aoEditarNumero(numeroParaTeclado(n.numero))
-                                    aberto = null
-                                },
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(Icons.Filled.Edit, contentDescription = "Editar antes de ligar")
-                            }
-                            IconButton(
-                                onClick = { abrirMensagem(ctx, n.numero) },
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(Icons.Filled.Message, contentDescription = "Mensagem")
-                            }
-                            IconButton(onClick = {
-                                ligar(ctx, limparNumero(n.numero))
-                                aberto = null
-                            }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Filled.Call, contentDescription = "Ligar", tint = Verde)
-                            }
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(Modifier.fillMaxSize(), color = cs.background) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { aberto = null }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Fechar")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (c.favorito) {
+                            Icon(
+                                Icons.Filled.Star, contentDescription = "Favorito", tint = Ambar,
+                                modifier = Modifier.padding(end = 16.dp)
+                            )
                         }
                     }
-                }
-            },
-            confirmButton = { TextButton(onClick = { aberto = null }) { Text("Fechar") } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        editando = c
-                        aberto = null
-                    }) { Text("Editar") }
-                    TextButton(onClick = { excluindo = c; aberto = null }) {
-                        Text("Excluir", color = MaterialTheme.colorScheme.error)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AvatarContato(c, 96)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            c.nome,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Text(
+                            if (c.origem == ContactsRepo.Origem.GOOGLE) "Salvo no Google"
+                            else c.rotuloOrigem.ifBlank { "Salvo no aparelho" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            if (chips.size >= 2) {
+                                chips.take(2).forEachIndexed { i, ch ->
+                                    AcaoCircular(Icons.Filled.Call, ch.nome, if (i == 0) Verde else cs.primary) {
+                                        if (numeros.isNotEmpty()) pedido = PedidoLigacao(c, ch, numeros)
+                                    }
+                                }
+                            } else {
+                                AcaoCircular(Icons.Filled.Call, "Ligar", Verde) {
+                                    if (numeros.isNotEmpty()) pedido = PedidoLigacao(c, null, numeros)
+                                }
+                            }
+                            AcaoCircular(Icons.Filled.Message, "Mensagem", cs.onSurfaceVariant) {
+                                numeros.firstOrNull()?.let { abrirMensagem(ctx, it.numero) }
+                            }
+                            AcaoCircular(Icons.Filled.Edit, "Editar", cs.onSurfaceVariant) {
+                                editando = c
+                                aberto = null
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        AppCard(Modifier.fillMaxWidth()) {
+                            Text(
+                                "Telefones",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary
+                            )
+                            numeros.forEach { n ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(n.numero, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            n.tipo,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurfaceVariant
+                                        )
+                                    }
+                                    if (chips.size >= 2) {
+                                        chips.take(2).forEachIndexed { i, ch ->
+                                            if (i > 0) Spacer(Modifier.width(8.dp))
+                                            BotaoChipRapido(
+                                                if (ch.slot > 0) ch.slot else i + 1,
+                                                if (i == 0) Verde else cs.primary
+                                            ) { pedido = PedidoLigacao(c, ch, listOf(n)) }
+                                        }
+                                    } else {
+                                        IconButton(onClick = { pedido = PedidoLigacao(c, null, listOf(n)) }) {
+                                            Icon(Icons.Filled.Call, contentDescription = "Ligar", tint = Verde)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        AppCard(Modifier.fillMaxWidth()) {
+                            Text(
+                                "Informações",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.primary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                if (c.origem == ContactsRepo.Origem.GOOGLE) "Salvo na conta Google"
+                                else c.rotuloOrigem.ifBlank { "Salvo no aparelho" },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            if (c.favorito) {
+                                Text(
+                                    "Está nos favoritos",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { excluindo = c; aberto = null }) {
+                            Text("Excluir contato", color = cs.error)
+                        }
+                        Spacer(Modifier.height(24.dp))
                     }
                 }
             }
-        )
+        }
     }
 
     editando?.let { c ->
@@ -527,6 +609,40 @@ private class PedidoLigacao(
     val chip: SimRepo.Chip?,
     val numeros: List<ContactsRepo.Numero>
 )
+
+@Composable
+private fun AcaoCircular(
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    rotulo: String,
+    cor: androidx.compose.ui.graphics.Color,
+    aoClicar: () -> Unit
+) {
+    Column(
+        Modifier
+            .width(72.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = aoClicar)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(cor.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icone, contentDescription = rotulo, tint = cor)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            rotulo,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
 
 @Composable
 private fun AvatarContato(c: ContactsRepo.Contato, tamanho: Int) {

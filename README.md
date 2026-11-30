@@ -143,3 +143,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 - Contatos redesenhado (opção C): faixa de Favoritos no topo, busca em pílula, botão flutuante para novo contato, menu dos três pontinhos (Conta Google e backup, Sincronizar agora, Atualizar lista). O cartão grande de backup virou uma faixa que só aparece quando há algo a resolver.
 - Chamada rápida: botões 1 e 2 em cada contato (chip); ao tocar, pergunta "Ligar direto" ou "Editar número antes de ligar".
 - Contatos que começam com número agora ficam no fim da lista, com ícone de pessoa.
+
+## 1.21.0
+- Detalhes do contato em tela cheia (perfil clássico): avatar grande, ações circulares (ligar, mensagem, vídeo, e-mail), telefones com botões de chip 1/2, informações e excluir.
+- Editar contato com campos que se abrem: só nome, sobrenome e telefones aparecem de início; os demais entram pelos botões "+ Empresa, E-mail, Endereço, Site, Aniversário, Notas, Mais nomes, Toque". Tipo do telefone/e-mail ao lado do campo; botão Salvar preenchido.

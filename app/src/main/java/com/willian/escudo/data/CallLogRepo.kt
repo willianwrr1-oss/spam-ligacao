@@ -20,7 +20,7 @@ object CallLogRepo {
         val recursos: Int = 0
     ) {
         /** "HD", "Wi-Fi", "HD · Wi-Fi" ou vazio, conforme o que o Android registrou na chamada. */
-        fun selo(): String = seloDe(recursos)
+        fun selo(): String = CallLogRepo.seloDe(recursos)
     }
 
     fun seloDe(recursos: Int): String = listOfNotNull(

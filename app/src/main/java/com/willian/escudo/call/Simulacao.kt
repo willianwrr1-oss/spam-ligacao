@@ -76,11 +76,14 @@ object Simulacao {
         }, atrasoSeg * 1000L)
     }
 
-    private fun vibrador(ctx: Context): android.os.Vibrator? =
-        if (android.os.Build.VERSION.SDK_INT >= 31)
-            (ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
-        else
-            @Suppress("DEPRECATION") (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+    @Suppress("DEPRECATION")
+    private fun vibrador(ctx: Context): android.os.Vibrator? {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val vm = ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
+            return vm?.defaultVibrator
+        }
+        return ctx.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+    }
 
     /** Vibra no ritmo de toque de chamada, repetindo até parar (ou 30 s). */
     fun vibrar(ctx: Context) {

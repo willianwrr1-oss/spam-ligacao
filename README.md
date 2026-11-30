@@ -128,3 +128,9 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.18.0
 - Teclado: chip Chip 1 / Chip 2 em barra no topo (sem Automático), botão Ligar com o chip escolhido, 4 estilos de teclado à escolha em Ajustes. Tela de ligação preta no modo noturno.
+
+## 1.18.1
+- Ajustes de compatibilidade de compilação (intervalo Long, vibrador, referência a seloDe).
+
+## 1.18.2
+- Corrige import de Column em Ajustes (erro de compilação).

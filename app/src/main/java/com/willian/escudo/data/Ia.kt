@@ -108,7 +108,7 @@ object Ia {
         if (f.numero.isBlank()) return null
         val seg = IaConfig.segundos(ctx)
         val desligouLogo = f.atendida && f.causaRemota && f.duracaoMs <= seg * 1000L
-        val toqueCurto = !f.atendida && f.causaRemota && f.toqueMs in 1..9000
+        val toqueCurto = !f.atendida && f.causaRemota && f.toqueMs in 1L..9000L
         if (!desligouLogo && !toqueCurto) return null
         if (ContactsRepo.nomePara(ctx, f.numero) != null) return null
 

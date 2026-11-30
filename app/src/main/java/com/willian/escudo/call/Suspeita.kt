@@ -46,7 +46,7 @@ object Suspeita {
     /** Chamado quando uma chamada recebida termina. */
     fun fimDaChamada(ctx: Context, c: Call, inicioToque: Long) {
         val app = ctx.applicationContext
-        val d = c.details ?: return
+        val d = c.details ?: run { CallManager.avaliando.value = false; return }
         val agora = System.currentTimeMillis()
         val conectou = d.connectTimeMillis
         val atendida = conectou > 0
@@ -63,6 +63,8 @@ object Suspeita {
             try {
                 Ia.avaliar(app, fim)?.let { mostrar(app, it) }
             } catch (e: Exception) {
+            } finally {
+                CallManager.avaliando.value = false
             }
         }.start()
     }
@@ -130,10 +132,15 @@ object Suspeita {
             .addAction(0, "Bloquear número", acao(Decisao.NUM, 93))
             .addAction(0, "Bloquear grupo", acao(Decisao.PREF, 94))
             .addAction(0, "Ignorar", acao(Decisao.IGNORAR, 95))
+        // Se a tela de chamada ainda está aberta, a pergunta aparece nela; senão, em janelinha.
+        val naChamada = CallManager.telaAberta
+        if (naChamada) CallManager.pendente.value = v
         nm.notify(ID, b.build())
-        try {
-            ctx.startActivity(janela)
-        } catch (e: Exception) {
+        if (!naChamada) {
+            try {
+                ctx.startActivity(janela)
+            } catch (e: Exception) {
+            }
         }
     }
 

@@ -169,6 +169,64 @@ object Ia {
         return Veredito(f.numero, nac, pref, nota, motivos, x, auto, pergunta)
     }
 
+    /** Aviso prévio, enquanto a chamada ainda toca: só sinais que já se conhecem antes de atender. */
+    class Previa(val nota: Int, val motivos: List<String>)
+
+    fun previa(ctx: Context, numero: String): Previa? {
+        if (!IaConfig.ligada(ctx) || !IaConfig.ativa(ctx, 0)) return null
+        if (numero.isBlank()) return null
+        if (ContactsRepo.nomePara(ctx, numero) != null) return null
+        val nac = PhoneUtil.parse(numero).national
+        if (nac.length < 10) return null
+        val pref = nac.take(7)
+
+        val log = CallLogRepo.recentes(ctx, 500)
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val inicioDia = cal.timeInMillis
+        val agora = System.currentTimeMillis()
+        val doNumero = log.filter { PhoneUtil.parse(it.numero).national == nac }
+        val semHistorico = doNumero.none { it.tipo == 2 || (it.tipo == 1 && it.duracao > 10) }
+        val repetiuHoje = doNumero.any { it.data >= inicioDia }
+        val grupo = log.filter { agora - it.data < 60 * 60_000L }
+            .map { PhoneUtil.parse(it.numero).national }
+            .filter { it.length >= 10 && it.take(7) == pref }
+            .toMutableSet().also { it.add(nac) }.size
+        val bloqueadosNoGrupo = Store.rules.value.count {
+            it.type == RuleType.EXACT && it.action == Action.BLOCK && it.value.length >= 10 && it.value.take(7) == pref
+        }
+        val (bl, ig) = contagemPrefixo(ctx, pref)
+        val bayes = if (bl + ig == 0) 0.0 else (bl - ig).toDouble() / (bl + ig + 1)
+        val usaPref = IaConfig.ativa(ctx, 1)
+        val usaRajada = IaConfig.ativa(ctx, 2)
+
+        val sinalForte = (usaPref && bloqueadosNoGrupo > 0) ||
+            (usaPref && bl > 0 && bayes > 0.3) ||
+            (usaRajada && grupo >= 3)
+        if (!sinalForte) return null
+
+        val x = doubleArrayOf(
+            0.0,
+            0.0,
+            if (semHistorico) 1.0 else 0.0,
+            if (usaPref) min(bloqueadosNoGrupo, 3) / 3.0 else 0.0,
+            if (usaPref) bayes else 0.0,
+            if (usaRajada) min(grupo - 1, 4) / 4.0 else 0.0,
+            if (repetiuHoje) 1.0 else 0.0
+        )
+        val nota = (probabilidade(pesosComBias(ctx), x) * 100).toInt()
+        if (nota < IaConfig.limitePerguntar(ctx)) return null
+
+        val motivos = ArrayList<String>()
+        if (usaPref && bloqueadosNoGrupo > 0) motivos.add("Você já bloqueou $bloqueadosNoGrupo número(s) do mesmo grupo")
+        if (usaPref && bl > 0 && bayes > 0.3) motivos.add("Esse prefixo costuma ser spam para você")
+        if (usaRajada && grupo >= 2) motivos.add("$grupo números do mesmo grupo ligaram na última hora")
+        if (semHistorico) motivos.add("Sem histórico com este número")
+        if (repetiuHoje) motivos.add("Já ligou hoje")
+        return Previa(nota, motivos)
+    }
+
     fun nomeSinal(i: Int) = NOMES[i]
 }
 

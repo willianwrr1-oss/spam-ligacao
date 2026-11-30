@@ -60,6 +60,7 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
     var viva by remember { mutableStateOf(false) }
     var teclado by remember { mutableStateOf(false) }
     var espera by remember { mutableStateOf(false) }
+    var cartao by remember { mutableStateOf(false) }
     val oculto = numero.isBlank()
     val bonito = PhoneUtil.pretty(numero, oculto)
     val nome by produceState<String?>(null, numero) {
@@ -73,6 +74,27 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
             delay(1000)
             segundos++
         }
+    }
+
+    if (cartao) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val pref = PhoneUtil.parse(numero).national.take(7)
+            CartaoSuspeitoNaChamada(
+                numero = numero, nota = 72,
+                motivos = listOf(
+                    "Desligou em 2s depois de atendida",
+                    "Sem histórico com este número",
+                    "3 números do mesmo grupo ligaram na última hora"
+                ),
+                temGrupo = pref.length >= 7, pref = pref,
+                aoDecidir = { aoFechar() },
+                exemplo = true
+            )
+        }
+        return
     }
 
     Column(
@@ -90,6 +112,14 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
             color = cs.tertiary,
             fontWeight = FontWeight.Bold
         )
+        if (!atendida) {
+            Spacer(Modifier.height(8.dp))
+            FaixaPossivelGolpe(
+                72,
+                listOf("Você já bloqueou 2 número(s) do mesmo grupo", "3 números do mesmo grupo ligaram na última hora"),
+                exemplo = true
+            )
+        }
         AvatarChamada(foto, ondas = !atendida, tamanho = 140)
         Text(
             nome ?: bonito,
@@ -132,7 +162,7 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
                 BotaoGrade(Icons.Filled.Block, "Bloquear") { }
             }
             Spacer(Modifier.height(18.dp))
-            BotaoEncerrar("Desligar", Icons.Filled.CallEnd) { aoFechar() }
+            BotaoEncerrar("Desligar", Icons.Filled.CallEnd) { cartao = true }
             Spacer(Modifier.height(24.dp))
         }
     }

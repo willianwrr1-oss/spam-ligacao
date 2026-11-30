@@ -62,6 +62,9 @@ import com.willian.escudo.call.CallManager
 import com.willian.escudo.data.Action
 import com.willian.escudo.data.ContactsRepo
 import com.willian.escudo.data.FotoRepo
+import com.willian.escudo.data.Decisao
+import com.willian.escudo.data.Ia
+import com.willian.escudo.call.Suspeita
 import androidx.compose.ui.graphics.asImageBitmap
 import com.willian.escudo.data.Rule
 import com.willian.escudo.data.RuleType
@@ -107,22 +110,45 @@ private fun InCallInterno(aoFechar: () -> Unit) {
             agora = System.currentTimeMillis()
         }
     }
+    val pendente by CallManager.pendente.collectAsState()
     LaunchedEffect(chamadas.isEmpty()) {
         if (chamadas.isEmpty()) {
             delay(900)
-            aoFechar()
+            // Dá um tempinho para a IA terminar de analisar; se ela tiver uma pergunta, fica na tela.
+            var espera = 0
+            while (CallManager.avaliando.value && espera < 3000) {
+                delay(100)
+                espera += 100
+            }
+            if (CallManager.pendente.value == null) aoFechar()
         }
     }
 
     val c: Call? = remember(chamadas, versao) { CallManager.principal() }
     if (c == null) {
+        val v = pendente
         Box(
             Modifier
                 .fillMaxSize()
-                .background(cs.background),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(20.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("Chamada encerrada", style = MaterialTheme.typography.titleLarge, color = cs.onBackground)
+            if (v != null) {
+                CartaoSuspeitoNaChamada(
+                    numero = v.numero, nota = v.nota, motivos = v.motivos,
+                    temGrupo = v.prefixo.length >= 7, pref = v.prefixo,
+                    aoDecidir = { acao ->
+                        Decisao.aplicar(ctx, acao, v.nacional, v.prefixo, v.x)
+                        Suspeita.limpar(ctx)
+                        CallManager.pendente.value = null
+                        aoFechar()
+                    }
+                )
+            } else {
+                Text("Chamada encerrada", style = MaterialTheme.typography.titleLarge, color = cs.onBackground)
+            }
         }
         return
     }
@@ -134,6 +160,15 @@ private fun InCallInterno(aoFechar: () -> Unit) {
         value = if (oculto) null else withContext(Dispatchers.IO) { ContactsRepo.nomePara(ctx, numero ?: "") }
     }
     val bonito = PhoneUtil.pretty(numero, oculto)
+    val previa by produceState<Ia.Previa?>(null, numero, estado == Call.STATE_RINGING) {
+        value = if (estado != Call.STATE_RINGING || oculto) null else withContext(Dispatchers.IO) {
+            try {
+                Ia.previa(ctx, numero ?: "")
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
 
     val alerta = remember(log, numero) {
         val nac = PhoneUtil.parse(numero).national
@@ -189,6 +224,11 @@ private fun InCallInterno(aoFechar: () -> Unit) {
                     )
                 }
             }
+        }
+
+        previa?.let {
+            Spacer(Modifier.height(8.dp))
+            FaixaPossivelGolpe(it.nota, it.motivos)
         }
 
         Spacer(Modifier.weight(1f))

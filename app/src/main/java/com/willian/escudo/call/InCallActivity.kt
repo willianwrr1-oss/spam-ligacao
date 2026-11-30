@@ -26,4 +26,19 @@ class InCallActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        CallManager.telaAberta = true
+    }
+
+    override fun onStop() {
+        CallManager.telaAberta = false
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) CallManager.pendente.value = null
+        super.onDestroy()
+    }
 }

@@ -134,3 +134,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.18.2
 - Corrige import de Column em Ajustes (erro de compilação).
+
+## 1.19.0
+- Aviso de golpe integrado à tela de chamada: faixa vermelha "Possível golpe" enquanto toca (só com sinais já conhecidos: grupo bloqueado, prefixo ruim, rajada) e, quando a ligação cai logo depois de atendida, a pergunta "Deseja bloquear?" aparece na própria tela de chamada (se ela já tiver fechado, volta a janelinha + notificação).
+- Simulador mostra os dois avisos de exemplo (faixa ao tocar; cartão ao tocar em Desligar).

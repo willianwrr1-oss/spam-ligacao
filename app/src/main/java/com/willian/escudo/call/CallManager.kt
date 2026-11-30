@@ -18,6 +18,16 @@ object CallManager {
     @Volatile
     var service: InCallService? = null
 
+    /** Pergunta da IA à espera de resposta, mostrada dentro da tela de chamada. */
+    val pendente = MutableStateFlow<com.willian.escudo.data.Veredito?>(null)
+
+    /** Verdadeiro enquanto a IA analisa a chamada que acabou de terminar. */
+    val avaliando = MutableStateFlow(false)
+
+    /** Verdadeiro enquanto a tela de chamada está visível. */
+    @Volatile
+    var telaAberta = false
+
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             mudou()
@@ -38,14 +48,17 @@ object CallManager {
     /** Quando uma chamada recebida termina, passa para a análise de suspeita. */
     fun fim(ctx: android.content.Context, c: Call) {
         val ini = inicioToque.remove(c) ?: return
+        avaliando.value = true
         try {
             Suspeita.fimDaChamada(ctx, c, ini)
         } catch (e: Exception) {
+            avaliando.value = false
         }
     }
 
     fun adicionar(c: Call) {
         if (estado(c) == Call.STATE_RINGING) inicioToque[c] = System.currentTimeMillis()
+        pendente.value = null
         c.registerCallback(callback)
         calls.value = calls.value + c
         mudou()

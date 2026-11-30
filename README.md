@@ -116,3 +116,12 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.16.0
 - Inteligência: avisa sobre ligações suspeitas que caem logo (pontuador que aprende, prefixos suspeitos, rajadas). Pergunta antes de bloquear; cada IA pode ser configurada para agir sozinha em Ajustes (desligado por padrão).
+
+## 1.16.1
+- Simulador: o botão Notificação não aparecia (o Android recusa o estilo de chamada sem tela cheia); agora usa notificação comum com Recusar/Atender e mostra erro se falhar.
+
+## 1.16.2
+- Simulador: vibração no ritmo de toque (para ao atender/recusar/fechar) e espera de 10 s corrigida com tela bloqueada (mantém o processador acordado).
+
+## 1.17.0
+- Novo visual da chamada (fundo roxo em degradê, ondas animadas ao redor da foto do contato, barra de deslizar para atender/recusar, grade de controles) mantendo origem, análise e bloqueios; Recentes com foto, busca e dia da semana.

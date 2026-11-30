@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Mic
@@ -59,6 +61,8 @@ import androidx.compose.ui.unit.sp
 import com.willian.escudo.call.CallManager
 import com.willian.escudo.data.Action
 import com.willian.escudo.data.ContactsRepo
+import com.willian.escudo.data.FotoRepo
+import androidx.compose.ui.graphics.asImageBitmap
 import com.willian.escudo.data.Rule
 import com.willian.escudo.data.RuleType
 import com.willian.escudo.data.SimRepo
@@ -81,6 +85,11 @@ private fun cronometro(ms: Long): String {
 
 @Composable
 fun InCallScreen(aoFechar: () -> Unit) {
+    FundoChamada { InCallInterno(aoFechar) }
+}
+
+@Composable
+private fun InCallInterno(aoFechar: () -> Unit) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val chamadas by CallManager.calls.collectAsState()
@@ -153,7 +162,6 @@ fun InCallScreen(aoFechar: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(cs.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp),
@@ -185,26 +193,13 @@ fun InCallScreen(aoFechar: () -> Unit) {
 
         Spacer(Modifier.weight(1f))
 
-        Box(
-            Modifier
-                .size(112.dp)
-                .clip(CircleShape)
-                .background(cs.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            val inicial = nome?.firstOrNull()?.uppercaseChar()
-            if (inicial != null && inicial.isLetter()) {
-                Text(inicial.toString(), fontSize = 44.sp, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
-            } else {
-                Icon(
-                    Icons.Filled.Person,
-                    contentDescription = null,
-                    tint = cs.onPrimaryContainer,
-                    modifier = Modifier.size(56.dp)
-                )
+        val foto by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, numero) {
+            value = if (oculto) null else withContext(Dispatchers.IO) {
+                FotoRepo.foto(ctx, numero)?.asImageBitmap()
             }
         }
-        Spacer(Modifier.height(18.dp))
+        AvatarChamada(foto, ondas = tocando || estado == Call.STATE_DIALING || estado == Call.STATE_CONNECTING)
+        Spacer(Modifier.height(6.dp))
         Text(
             nome ?: bonito,
             style = MaterialTheme.typography.headlineMedium,
@@ -295,17 +290,11 @@ fun InCallScreen(aoFechar: () -> Unit) {
         Spacer(Modifier.weight(1f))
 
         if (tocando) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                BotaoRedondo(Icons.Filled.CallEnd, "Recusar", cs.error, Color.White) {
-                    CallManager.recusar(c)
-                }
-                BotaoRedondo(Icons.Filled.Call, "Atender", Verde, Color.White) {
-                    CallManager.atender(c)
-                }
-            }
+            BotaoDeslizar(
+                aoRecusar = { CallManager.recusar(c) },
+                aoAtender = { CallManager.atender(c) }
+            )
+            Spacer(Modifier.height(6.dp))
             if (!oculto) {
                 TextButton(onClick = {
                     val p = PhoneUtil.parse(numero)
@@ -353,27 +342,33 @@ fun InCallScreen(aoFechar: () -> Unit) {
                 )
                 Spacer(Modifier.height(12.dp))
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                BotaoControle(
-                    if (mudo) Icons.Filled.MicOff else Icons.Filled.Mic, "Mudo", mudo
-                ) { CallManager.mudo(!mudo) }
-                BotaoControle(Icons.Filled.Dialpad, "Teclado", mostrarTeclado) {
-                    mostrarTeclado = !mostrarTeclado
-                }
-                BotaoControle(Icons.Filled.VolumeUp, "Viva-voz", viva) { CallManager.vivaVoz(!viva) }
-                BotaoControle(
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                BotaoGrade(if (mudo) Icons.Filled.MicOff else Icons.Filled.Mic, "Mudo", mudo) { CallManager.mudo(!mudo) }
+                BotaoGrade(Icons.Filled.Dialpad, "Teclado", mostrarTeclado) { mostrarTeclado = !mostrarTeclado }
+                BotaoGrade(Icons.Filled.VolumeUp, "Viva-voz", viva) { CallManager.vivaVoz(!viva) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                BotaoGrade(
                     if (estado == Call.STATE_HOLDING) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    "Espera",
-                    estado == Call.STATE_HOLDING
+                    "Espera", estado == Call.STATE_HOLDING
                 ) { CallManager.alternarEspera(c) }
+                BotaoGrade(Icons.Filled.PersonAdd, "Adicionar") {
+                    ctx.startActivity(
+                        android.content.Intent(ctx, com.willian.escudo.MainActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                BotaoGrade(Icons.Filled.Block, "Bloquear") {
+                    val p = PhoneUtil.parse(numero)
+                    if (!oculto && p.national.isNotEmpty()) {
+                        Store.upsertRule(Rule(newId(), RuleType.EXACT, "Bloqueio: $bonito", p.national, action = Action.BLOCK))
+                    }
+                    CallManager.desligar(c)
+                }
             }
-            Spacer(Modifier.height(20.dp))
-            BotaoRedondo(Icons.Filled.CallEnd, "Desligar", cs.error, Color.White) {
-                CallManager.desligar(c)
-            }
+            Spacer(Modifier.height(18.dp))
+            BotaoEncerrar("Desligar", Icons.Filled.CallEnd) { CallManager.desligar(c) }
         }
         Spacer(Modifier.height(24.dp))
     }

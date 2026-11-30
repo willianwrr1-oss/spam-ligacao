@@ -30,6 +30,15 @@ import androidx.compose.material.icons.filled.CallMade
 import androidx.compose.material.icons.filled.CallMissed
 import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import com.willian.escudo.data.FotoRepo
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,7 +75,7 @@ import java.util.Locale
 
 private fun tipoTexto(t: Int): String = when (t) {
     CallLog.Calls.INCOMING_TYPE -> "Recebida"
-    CallLog.Calls.OUTGOING_TYPE -> "Feita"
+    CallLog.Calls.OUTGOING_TYPE -> "Efetuada"
     CallLog.Calls.MISSED_TYPE -> "Perdida"
     CallLog.Calls.REJECTED_TYPE -> "Recusada"
     CallLog.Calls.BLOCKED_TYPE -> "Bloqueada"
@@ -82,6 +91,21 @@ private fun tipoIcone(t: Int): ImageVector = when (t) {
 
 private fun duracaoTexto(s: Long): String =
     if (s <= 0) "" else " · " + String.format(Locale.US, "%d:%02d", s / 60, s % 60)
+
+/** Hoje: hora; últimos 6 dias: dia da semana; antes disso: data completa. */
+private fun diaTexto(t: Long): String {
+    val agora = System.currentTimeMillis()
+    val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
+    val h = java.util.Calendar.getInstance()
+    val hoje = c.get(java.util.Calendar.YEAR) == h.get(java.util.Calendar.YEAR) &&
+        c.get(java.util.Calendar.DAY_OF_YEAR) == h.get(java.util.Calendar.DAY_OF_YEAR)
+    val br = Locale("pt", "BR")
+    return when {
+        hoje -> SimpleDateFormat("HH:mm", br).format(Date(t))
+        agora - t < 6L * 24 * 3600_000 -> SimpleDateFormat("EEEE", br).format(Date(t))
+        else -> SimpleDateFormat("dd/MM/yyyy", br).format(Date(t))
+    }
+}
 
 @Composable
 fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
@@ -103,12 +127,34 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     }
 
     val cs = MaterialTheme.colorScheme
+    var busca by remember { mutableStateOf("") }
+    val filtrada = remember(lista, busca) {
+        val q = busca.trim().lowercase()
+        val qd = q.filter { it.isDigit() }
+        if (q.isEmpty()) lista else lista.filter {
+            (it.nome ?: "").lowercase().contains(q) || (qd.isNotEmpty() && it.numero.filter { c -> c.isDigit() }.contains(qd))
+        }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
-        item { ScreenHeader("Recentes", if (tem) "${lista.size} chamadas" else null) }
+        item { ScreenHeader("Ligações", null) }
+        item {
+            OutlinedTextField(
+                value = busca,
+                onValueChange = { busca = it },
+                placeholder = { Text("Pesquisar") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(16.dp))
+            Text("Ligações recentes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+        }
 
         if (!tem) {
             item {
@@ -128,53 +174,79 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
             }
         }
 
-        items(lista) { r ->
+        items(filtrada) { r ->
             val oculto = r.numero.isBlank()
             val ruim = r.tipo == CallLog.Calls.MISSED_TYPE ||
                 r.tipo == CallLog.Calls.REJECTED_TYPE || r.tipo == CallLog.Calls.BLOCKED_TYPE
+            val foto by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, r.numero) {
+                value = if (oculto) null else withContext(Dispatchers.IO) { FotoRepo.foto(ctx, r.numero)?.asImageBitmap() }
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
                     .clickable { alvo = r }
-                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                    .padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background((if (ruim) cs.error else cs.primary).copy(alpha = 0.14f)),
+                        .background(cs.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        tipoIcone(r.tipo),
-                        contentDescription = null,
-                        tint = if (ruim) cs.error else cs.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    val img = foto
+                    if (img != null) {
+                        Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        val ini = r.nome?.firstOrNull()?.uppercaseChar()
+                        if (ini != null && ini.isLetter()) {
+                            Text(ini.toString(), fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant)
+                        } else {
+                            Icon(Icons.Filled.Person, contentDescription = null, tint = cs.onSurfaceVariant)
+                        }
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         r.nome ?: PhoneUtil.pretty(r.numero, oculto),
                         fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = if (ruim) cs.error else cs.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        tipoTexto(r.tipo) + duracaoTexto(r.duracao) +
-                            (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: "") +
-                            (r.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            tipoIcone(r.tipo),
+                            contentDescription = null,
+                            tint = if (ruim) cs.error else cs.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            tipoTexto(r.tipo) + duracaoTexto(r.duracao) +
+                                (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: "") +
+                                (r.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Text(
-                    fmtTime(r.data),
-                    style = MaterialTheme.typography.labelSmall,
+                    diaTexto(r.data),
+                    style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = "Detalhes",
+                    tint = cs.primary,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }

@@ -41,7 +41,10 @@ object Simulacao {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
     private fun acao(ctx: Context, nome: String, numero: String): PendingIntent =
-        PendingIntent.getBroadcast(
+        if (nome == A_ATENDER) PendingIntent.getActivity(
+            ctx, 12, telaIntent(ctx, numero, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        ) else PendingIntent.getBroadcast(
             ctx, nome.hashCode(),
             Intent(ctx, SimulacaoReceiver::class.java).setAction(nome).putExtra(EXTRA_NUMERO, numero),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -50,13 +53,50 @@ object Simulacao {
     /** [telaCheia] true = notificação com intenção de tela cheia (como a real) e abre a tela direto. */
     fun iniciar(ctx: Context, numero: String, telaCheia: Boolean, atrasoSeg: Int) {
         val app = ctx.applicationContext
+        // Mantém o processador acordado durante a espera; sem isso, com a tela bloqueada, o atraso estica.
+        val trava: android.os.PowerManager.WakeLock? = if (atrasoSeg > 0) {
+            try {
+                val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "escudo:simulacao")
+                    .also { it.acquire((atrasoSeg + 5) * 1000L) }
+            } catch (e: Exception) {
+                null
+            }
+        } else null
         Handler(Looper.getMainLooper()).postDelayed({
             try {
                 notificar(app, numero, telaCheia)
+                vibrar(app)
                 if (telaCheia) app.startActivity(telaIntent(app, numero, false))
             } catch (e: Exception) {
+                android.widget.Toast.makeText(app, "Não consegui mostrar a simulação: " + (e.message ?: "erro"), android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                try { if (trava?.isHeld == true) trava.release() } catch (e: Exception) { }
             }
         }, atrasoSeg * 1000L)
+    }
+
+    private fun vibrador(ctx: Context): android.os.Vibrator? =
+        if (android.os.Build.VERSION.SDK_INT >= 31)
+            (ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
+        else
+            @Suppress("DEPRECATION") (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+
+    /** Vibra no ritmo de toque de chamada, repetindo até parar (ou 30 s). */
+    fun vibrar(ctx: Context) {
+        try {
+            val v = vibrador(ctx) ?: return
+            v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 900, 700), 0))
+            Handler(Looper.getMainLooper()).postDelayed({ parar(ctx) }, 30_000L)
+        } catch (e: Exception) {
+        }
+    }
+
+    fun parar(ctx: Context) {
+        try {
+            vibrador(ctx.applicationContext)?.cancel()
+        } catch (e: Exception) {
+        }
     }
 
     private fun notificar(ctx: Context, numero: String, telaCheia: Boolean) {
@@ -81,12 +121,21 @@ object Simulacao {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
             .setContentIntent(tela)
-            .setStyle(
+
+        if (telaCheia) {
+            // O estilo de chamada do Android exige tela cheia (ou serviço de chamada) para ser aceito.
+            b.setStyle(
                 NotificationCompat.CallStyle.forIncomingCall(
                     Person.Builder().setName("$nome (simulação)").setImportant(true).build(),
                     acao(ctx, A_RECUSAR, numero), acao(ctx, A_ATENDER, numero)
                 )
             )
+        } else {
+            b.setContentTitle("$nome (simulação)")
+                .setContentText("Chamada recebida" + (if (!origem.isNullOrBlank()) " · $origem" else ""))
+                .addAction(0, "Recusar", acao(ctx, A_RECUSAR, numero))
+                .addAction(0, "Atender", acao(ctx, A_ATENDER, numero))
+        }
         if (!origem.isNullOrBlank()) b.setSubText(origem)
         if (telaCheia) b.setFullScreenIntent(tela, true)
         nm.notify(ID, b.build())
@@ -101,6 +150,7 @@ class SimulacaoReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val numero = intent.getStringExtra(Simulacao.EXTRA_NUMERO) ?: ""
         Simulacao.limpar(context)
+        Simulacao.parar(context)
         if (intent.action == Simulacao.A_ATENDER) {
             context.startActivity(
                 Intent(context, SimulacaoActivity::class.java)
@@ -122,11 +172,17 @@ class SimulacaoActivity : ComponentActivity() {
         val numero = intent.getStringExtra(Simulacao.EXTRA_NUMERO) ?: ""
         val atendida = intent.getBooleanExtra(Simulacao.EXTRA_ATENDIDA, false)
         Simulacao.limpar(this)
+        if (atendida) Simulacao.parar(this)
         setContent {
             val st by Store.settings.collectAsState()
             EscudoTheme(st) {
-                SimulacaoScreen(numero, atendida, aoFechar = { finish() })
+                SimulacaoScreen(numero, atendida, aoFechar = { Simulacao.parar(this); finish() }, aoAtender = { Simulacao.parar(this) })
             }
         }
+    }
+
+    override fun onDestroy() {
+        Simulacao.parar(this)
+        super.onDestroy()
     }
 }

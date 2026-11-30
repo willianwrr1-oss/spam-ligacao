@@ -50,6 +50,21 @@ fun ligar(ctx: Context, numero: String) {
     }
 }
 
+/** Liga pelo chip indicado; sem chip, usa o escolhido no teclado. */
+fun ligarCom(ctx: Context, numero: String, handle: android.telecom.PhoneAccountHandle?) {
+    if (numero.isBlank()) return
+    try {
+        val extras = Bundle()
+        (handle ?: SimRepo.escolhido(ctx))?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+        ctx.getSystemService(TelecomManager::class.java)
+            .placeCall(Uri.fromParts("tel", numero, null), extras)
+    } catch (e: SecurityException) {
+        Toast.makeText(ctx, "Permita fazer ligações para continuar", Toast.LENGTH_SHORT).show()
+    } catch (e: Exception) {
+        Toast.makeText(ctx, "Não foi possível ligar", Toast.LENGTH_SHORT).show()
+    }
+}
+
 fun abrirMensagem(ctx: Context, numero: String) {
     try {
         ctx.startActivity(

@@ -37,6 +37,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.OutlinedButton
+import com.willian.escudo.data.SimRepo
+import com.willian.escudo.data.Store
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.PersonAdd
@@ -101,6 +111,17 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
     var copiando by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    var menu by remember { mutableStateOf(false) }
+    var dialogoConta by remember { mutableStateOf(false) }
+    var pedido by remember { mutableStateOf<PedidoLigacao?>(null) }
+    val chips = remember(tick) { SimRepo.listar(ctx) }
+    val pedir: (ContactsRepo.Contato, SimRepo.Chip?) -> Unit = { c, chip ->
+        scope.launch {
+            val ns = withContext(Dispatchers.IO) { ContactsRepo.numeros(ctx, c.id) }
+            if (ns.isEmpty()) Toast.makeText(ctx, "Esse contato não tem número", Toast.LENGTH_SHORT).show()
+            else pedido = PedidoLigacao(c, chip, ns)
+        }
+    }
     val contas = remember(tick, temLer, recarga) {
         if (temLer) ContactsRepo.contasGoogle(ctx) else emptyList()
     }
@@ -119,15 +140,23 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
     }
     val itens: List<Any> = remember(filtrados) {
         val l = ArrayList<Any>()
-        var atual = ' '
-        filtrados.forEach { c ->
+        fun letraDe(c: ContactsRepo.Contato): Char {
             val ini = c.nome.firstOrNull()?.uppercaseChar() ?: '#'
-            val letra = if (ini.isLetter()) ini else '#'
+            return if (ini.isLetter()) ini else '#'
+        }
+        val (comLetra, outros) = filtrados.partition { letraDe(it) != '#' }
+        var atual = ' '
+        comLetra.forEach { c ->
+            val letra = letraDe(c)
             if (letra != atual) {
                 l.add(letra)
                 atual = letra
             }
             l.add(c)
+        }
+        if (outros.isNotEmpty()) {
+            l.add('#')
+            outros.forEach { l.add(it) }
         }
         l
     }
@@ -136,12 +165,38 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
     ) {
         item {
             ScreenHeader("Contatos", if (temLer) "${contatos.size} com telefone" else null) {
-                IconButton(onClick = { novo = true }) {
-                    Icon(Icons.Filled.PersonAdd, contentDescription = "Novo contato")
+                if (temLer) {
+                    Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Conta Google e backup") },
+                                onClick = { menu = false; dialogoConta = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Sincronizar agora") },
+                                onClick = {
+                                    menu = false
+                                    if (contaGoogle != null) {
+                                        ContactsRepo.sincronizarAgora(contaGoogle)
+                                        Toast.makeText(ctx, "Sincronização solicitada", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(ctx, "Nenhuma conta Google neste aparelho", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Atualizar lista") },
+                                onClick = { menu = false; recarga++ }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -163,32 +218,62 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
             }
         } else {
             item {
-                CartaoBackup(
-                    contas = contas,
-                    iConta = iConta,
-                    aoEscolherConta = { iConta = it },
-                    foraDoGoogle = foraDoGoogle,
-                    copiando = copiando,
-                    tick = tick,
-                    recarga = recarga,
-                    aoCopiar = {
-                        if (temPermissao(ctx, Manifest.permission.WRITE_CONTACTS)) confirmaCopia = true
-                        else permissao.launch(
-                            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
-                        )
+                val sincOk = remember(tick, recarga, contaGoogle) { contaGoogle?.let { ContactsRepo.sincLigada(it) } }
+                val aviso = when {
+                    contas.isEmpty() -> "Sem conta Google no aparelho. Toque para configurar."
+                    sincOk == false -> "Sincronização desligada. Toque para resolver."
+                    foraDoGoogle > 0 -> "$foraDoGoogle contatos sem cópia no Google. Toque para copiar."
+                    else -> null
+                }
+                if (aviso != null) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { dialogoConta = true }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Warning, contentDescription = null, tint = Ambar, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(aviso, style = MaterialTheme.typography.bodyMedium)
                     }
-                )
+                }
             }
             item {
                 OutlinedTextField(
                     value = busca,
                     onValueChange = { busca = it },
-                    label = { Text("Buscar contato") },
+                    placeholder = { Text("Buscar contato") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    shape = RoundedCornerShape(28.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
                 )
+            }
+            val favoritos = contatos.filter { it.favorito }.take(12)
+            if (favoritos.isNotEmpty() && busca.isBlank()) {
+                item {
+                    Column(Modifier.padding(bottom = 4.dp)) {
+                        Text(
+                            "Favoritos",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 8.dp)
+                        )
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            favoritos.forEach { f -> Favorito(f) { pedir(f, null) } }
+                        }
+                    }
+                }
             }
             item {
                 Row(
@@ -212,12 +297,102 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
                         modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp)
                     )
                 } else if (item is ContactsRepo.Contato) {
-                    LinhaContato(item) { aberto = item }
+                    LinhaContato(item, chips, { aberto = item }) { ch -> pedir(item, ch) }
                 }
             }
         }
     }
     BarraRolagem(listState, itens)
+    if (temLer) {
+        FloatingActionButton(
+            onClick = { novo = true },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        ) { Icon(Icons.Filled.PersonAdd, contentDescription = "Novo contato") }
+    }
+    }
+
+    if (dialogoConta) {
+        AlertDialog(
+            onDismissRequest = { dialogoConta = false },
+            title = { Text("Conta Google e backup") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    CartaoBackup(
+                        contas = contas,
+                        iConta = iConta,
+                        aoEscolherConta = { iConta = it },
+                        foraDoGoogle = foraDoGoogle,
+                        copiando = copiando,
+                        tick = tick,
+                        recarga = recarga,
+                        aoCopiar = {
+                            dialogoConta = false
+                            if (temPermissao(ctx, Manifest.permission.WRITE_CONTACTS)) confirmaCopia = true
+                            else permissao.launch(
+                                arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
+                            )
+                        }
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialogoConta = false }) { Text("Fechar") } }
+        )
+    }
+
+    pedido?.let { p ->
+        AlertDialog(
+            onDismissRequest = { pedido = null },
+            title = { Text("Ligar para ${p.contato.nome}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    p.numeros.forEach { n ->
+                        Column {
+                            Text(n.numero, fontWeight = FontWeight.Medium)
+                            Text(
+                                n.tipo,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            val opcoes: List<SimRepo.Chip?> = when {
+                                p.chip != null -> listOf(p.chip)
+                                chips.size >= 2 -> chips
+                                else -> listOf(null)
+                            }
+                            opcoes.forEach { ch ->
+                                Button(
+                                    onClick = {
+                                        ligarCom(ctx, limparNumero(n.numero), ch?.handle)
+                                        pedido = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if (ch != null) "Ligar direto · ${ch.nome}" else "Ligar direto")
+                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    p.chip?.let { ch -> Store.updateSettings { st -> st.copy(simEscolhido = ch.chave) } }
+                                    aoEditarNumero(numeroParaTeclado(n.numero))
+                                    pedido = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Editar número antes de ligar")
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pedido = null }) { Text("Cancelar") } }
+        )
     }
 
     if (confirmaCopia && contaGoogle != null) {
@@ -347,30 +522,93 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
     }
 }
 
+private class PedidoLigacao(
+    val contato: ContactsRepo.Contato,
+    val chip: SimRepo.Chip?,
+    val numeros: List<ContactsRepo.Numero>
+)
+
 @Composable
-private fun LinhaContato(c: ContactsRepo.Contato, aoClicar: () -> Unit) {
+private fun AvatarContato(c: ContactsRepo.Contato, tamanho: Int) {
+    val cs = MaterialTheme.colorScheme
+    val ini = c.nome.firstOrNull()?.uppercaseChar()
+    Box(
+        Modifier
+            .size(tamanho.dp)
+            .clip(CircleShape)
+            .background(cs.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        if (ini != null && ini.isLetter()) {
+            Text(
+                ini.toString(),
+                fontWeight = FontWeight.Bold,
+                fontSize = (tamanho * 0.4f).sp,
+                color = cs.onPrimaryContainer
+            )
+        } else {
+            Icon(
+                Icons.Filled.Person,
+                contentDescription = null,
+                tint = cs.onPrimaryContainer,
+                modifier = Modifier.size((tamanho * 0.5f).dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun Favorito(c: ContactsRepo.Contato, aoClicar: () -> Unit) {
+    Column(
+        Modifier
+            .width(64.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = aoClicar),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AvatarContato(c, 56)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            c.nome.substringBefore(' '),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun BotaoChipRapido(numero: Int, cor: androidx.compose.ui.graphics.Color, aoClicar: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(cor.copy(alpha = 0.16f))
+            .clickable(onClick = aoClicar),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(numero.toString(), fontWeight = FontWeight.Bold, color = cor)
+    }
+}
+
+@Composable
+private fun LinhaContato(
+    c: ContactsRepo.Contato,
+    chips: List<SimRepo.Chip>,
+    aoClicar: () -> Unit,
+    aoLigar: (SimRepo.Chip?) -> Unit
+) {
     val cs = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = aoClicar)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(cs.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                (c.nome.firstOrNull()?.uppercaseChar() ?: '#').toString(),
-                fontWeight = FontWeight.Bold,
-                color = cs.onPrimaryContainer
-            )
-        }
+        AvatarContato(c, 44)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -389,8 +627,15 @@ private fun LinhaContato(c: ContactsRepo.Contato, aoClicar: () -> Unit) {
                 )
             }
         }
-        if (c.favorito) {
-            Icon(Icons.Filled.Star, contentDescription = "Favorito", tint = Ambar, modifier = Modifier.size(18.dp))
+        if (chips.size >= 2) {
+            chips.take(2).forEachIndexed { i, ch ->
+                if (i > 0) Spacer(Modifier.width(8.dp))
+                BotaoChipRapido(if (ch.slot > 0) ch.slot else i + 1, if (i == 0) Verde else cs.primary) { aoLigar(ch) }
+            }
+        } else {
+            IconButton(onClick = { aoLigar(null) }) {
+                Icon(Icons.Filled.Call, contentDescription = "Ligar", tint = Verde)
+            }
         }
     }
 }

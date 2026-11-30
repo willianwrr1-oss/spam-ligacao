@@ -138,3 +138,8 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.19.0
 - Aviso de golpe integrado à tela de chamada: faixa vermelha "Possível golpe" enquanto toca (só com sinais já conhecidos: grupo bloqueado, prefixo ruim, rajada) e, quando a ligação cai logo depois de atendida, a pergunta "Deseja bloquear?" aparece na própria tela de chamada (se ela já tiver fechado, volta a janelinha + notificação).
 - Simulador mostra os dois avisos de exemplo (faixa ao tocar; cartão ao tocar em Desligar).
+
+## 1.20.0
+- Contatos redesenhado (opção C): faixa de Favoritos no topo, busca em pílula, botão flutuante para novo contato, menu dos três pontinhos (Conta Google e backup, Sincronizar agora, Atualizar lista). O cartão grande de backup virou uma faixa que só aparece quando há algo a resolver.
+- Chamada rápida: botões 1 e 2 em cada contato (chip); ao tocar, pergunta "Ligar direto" ou "Editar número antes de ligar".
+- Contatos que começam com número agora ficam no fim da lista, com ícone de pessoa.

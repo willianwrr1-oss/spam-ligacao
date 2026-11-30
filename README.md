@@ -104,3 +104,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.14.0
 - Backup automático diário às 0h00 em pasta escolhida (lembrada pelo app), mantém os 7 últimos; botão "Fazer agora".
+
+## 1.14.1
+- Chamada recebida abre em tela cheia (também com tela bloqueada): a tela abre direto pelo serviço de chamadas; canal e notificação públicos na tela de bloqueio; Ajustes pede as permissões de tela cheia e sobreposição.

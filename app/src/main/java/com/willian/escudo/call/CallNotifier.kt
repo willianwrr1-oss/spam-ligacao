@@ -39,7 +39,10 @@ object CallNotifier {
                 return
             }
             nm.createNotificationChannel(
-                NotificationChannel(CANAL, "Chamadas", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(CANAL, "Chamadas", NotificationManager.IMPORTANCE_HIGH).apply {
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                    setSound(null, null)
+                }
             )
             val numero = CallManager.numero(c)
             val oculto = numero.isNullOrBlank()
@@ -54,6 +57,7 @@ object CallNotifier {
             val b = NotificationCompat.Builder(ctx, CANAL)
                 .setSmallIcon(R.drawable.ic_stat_shield)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(tela)

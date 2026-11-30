@@ -219,6 +219,45 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
 
+        item {
+            val nmgr = ctx.getSystemService(android.app.NotificationManager::class.java)
+            val telaCheiaOk = Build.VERSION.SDK_INT < 34 || nmgr.canUseFullScreenIntent()
+            val sobrepor = android.provider.Settings.canDrawOverlays(ctx)
+            if (!telaCheiaOk || !sobrepor) {
+                AppCard {
+                    Text("Chamada em tela cheia", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Para a chamada aparecer em tela cheia, inclusive com o celular bloqueado, libere as permissões abaixo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!telaCheiaOk) {
+                            Button(onClick = {
+                                ctx.startActivity(
+                                    Intent(
+                                        android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                        Uri.parse("package:" + ctx.packageName)
+                                    )
+                                )
+                            }) { Text("Tela cheia") }
+                        }
+                        if (!sobrepor) {
+                            Button(onClick = {
+                                ctx.startActivity(
+                                    Intent(
+                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:" + ctx.packageName)
+                                    )
+                                )
+                            }) { Text("Sobrepor apps") }
+                        }
+                    }
+                }
+            }
+        }
         item { SectionLabel("Proteção") }
         item {
             AppCard {

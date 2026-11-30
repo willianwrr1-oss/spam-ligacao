@@ -27,15 +27,14 @@ class CallService : InCallService() {
         }
         CallManager.adicionar(call)
 
-        // Chamada recebida usa a notificação de tela cheia; as demais abrem a tela direto.
-        if (CallManager.estado(call) != Call.STATE_RINGING) {
-            try {
-                startActivity(
-                    Intent(this, InCallActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                )
-            } catch (e: Exception) {
-            }
+        // Abre a tela de chamada direto (inclusive chamada recebida). A notificação com tela cheia
+        // cobre o caso de o Android bloquear a abertura direta.
+        try {
+            startActivity(
+                Intent(this, InCallActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+        } catch (e: Exception) {
         }
     }
 

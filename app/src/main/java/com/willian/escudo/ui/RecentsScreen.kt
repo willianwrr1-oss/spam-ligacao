@@ -165,7 +165,8 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
                     )
                     Text(
                         tipoTexto(r.tipo) + duracaoTexto(r.duracao) +
-                            (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: ""),
+                            (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: "") +
+                            (r.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant
                     )
@@ -361,7 +362,8 @@ private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorr
                 Spacer(Modifier.width(8.dp))
                 Text(
                     tipoTexto(h.tipo) + duracaoTexto(h.duracao) +
-                        (SimRepo.chipDe(chips, h.contaComp, h.contaId)?.let { " · ${it.teclado}" } ?: ""),
+                        (SimRepo.chipDe(chips, h.contaComp, h.contaId)?.let { " · ${it.teclado}" } ?: "") +
+                        (h.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (ruim) cs.error else cs.onSurface

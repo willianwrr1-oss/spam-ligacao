@@ -16,8 +16,17 @@ object CallLogRepo {
         val data: Long,
         val duracao: Long,
         val contaId: String? = null,
-        val contaComp: String? = null
-    )
+        val contaComp: String? = null,
+        val recursos: Int = 0
+    ) {
+        /** "HD", "Wi-Fi", "HD · Wi-Fi" ou vazio, conforme o que o Android registrou na chamada. */
+        fun selo(): String = seloDe(recursos)
+    }
+
+    fun seloDe(recursos: Int): String = listOfNotNull(
+        if (recursos and CallLog.Calls.FEATURES_HD_CALL != 0) "HD" else null,
+        if (recursos and CallLog.Calls.FEATURES_WIFI != 0) "Wi-Fi" else null
+    ).joinToString(" · ")
 
     /** Todas as chamadas do mesmo número (compara pela forma nacional, ignorando +55, 0 e operadora). */
     fun historico(ctx: Context, numero: String, limite: Int = 3000): List<Registro> {
@@ -42,7 +51,8 @@ object CallLogRepo {
                     CallLog.Calls.DATE,
                     CallLog.Calls.DURATION,
                     CallLog.Calls.PHONE_ACCOUNT_ID,
-                    CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME
+                    CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME,
+                    CallLog.Calls.FEATURES
                 ),
                 extras,
                 null
@@ -56,7 +66,8 @@ object CallLogRepo {
                             data = c.getLong(3),
                             duracao = c.getLong(4),
                             contaId = c.getString(5),
-                            contaComp = c.getString(6)
+                            contaComp = c.getString(6),
+                            recursos = c.getInt(7)
                         )
                     )
                 }

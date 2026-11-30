@@ -107,3 +107,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.14.1
 - Chamada recebida abre em tela cheia (também com tela bloqueada): a tela abre direto pelo serviço de chamadas; canal e notificação públicos na tela de bloqueio; Ajustes pede as permissões de tela cheia e sobreposição.
+
+## 1.14.2
+- Selo HD / Wi-Fi na tela da chamada e no Recentes (lê o que o Android registrou na chamada).

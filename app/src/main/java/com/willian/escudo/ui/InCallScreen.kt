@@ -222,6 +222,19 @@ fun InCallScreen(aoFechar: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Text(status, style = MaterialTheme.typography.titleMedium, color = cs.primary)
+        val qualidade = listOfNotNull(
+            if (c.details?.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO) == true) "HD" else null,
+            if (c.details?.hasProperty(Call.Details.PROPERTY_WIFI) == true) "Wi-Fi" else null
+        ).joinToString(" · ")
+        if (qualidade.isNotEmpty()) {
+            Text(
+                "Áudio $qualidade",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = cs.tertiary,
+                textAlign = TextAlign.Center
+            )
+        }
         val chipRotulo = remember(c, versao) { SimRepo.rotuloDe(ctx, c.details?.accountHandle) }
         if (chipRotulo != null) {
             Text(

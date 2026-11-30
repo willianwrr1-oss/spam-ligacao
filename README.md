@@ -110,3 +110,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.14.2
 - Selo HD / Wi-Fi na tela da chamada e no Recentes (lê o que o Android registrou na chamada).
+
+## 1.15.0
+- Ajustes > Testar: simular ligação recebida (notificação, tela cheia e chamada atendida), com opção de esperar 10 s para testar com a tela bloqueada.

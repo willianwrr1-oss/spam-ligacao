@@ -58,6 +58,19 @@
             android:taskAffinity=""
             android:turnScreenOn="true" />
 
+        <activity
+            android:name=".call.SimulacaoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
+        <receiver
+            android:name=".call.SimulacaoReceiver"
+            android:exported="false" />
+
         <service
             android:name=".call.CallService"
             android:exported="true"

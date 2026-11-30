@@ -39,7 +39,7 @@ data class Analise(val linhas: List<Pair<String, String>>, val alertas: List<Str
 
 private fun quando(t: Long): String = SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date(t))
 
-private fun montarAnalise(ctx: android.content.Context, c: Call, numero: String?, oculto: Boolean): Analise {
+private fun montarAnalise(ctx: android.content.Context, c: Call?, numero: String?, oculto: Boolean): Analise {
     val linhas = ArrayList<Pair<String, String>>()
     val alertas = ArrayList<String>()
     val agora = System.currentTimeMillis()
@@ -64,13 +64,13 @@ private fun montarAnalise(ctx: android.content.Context, c: Call, numero: String?
 
     // Operadora do chamador (identificação, quando a rede envia) e verificação
     try {
-        val nomeOp = c.details?.callerDisplayName
+        val nomeOp = c?.details?.callerDisplayName
         if (!nomeOp.isNullOrBlank()) linhas.add("Nome informado pela rede" to nomeOp)
     } catch (e: Exception) {
     }
     if (Build.VERSION.SDK_INT >= 30) {
         try {
-            when (c.details?.callerNumberVerificationStatus) {
+            when (c?.details?.callerNumberVerificationStatus) {
                 Connection.VERIFICATION_STATUS_PASSED -> linhas.add("Verificação da operadora" to "Número verificado")
                 Connection.VERIFICATION_STATUS_FAILED -> {
                     linhas.add("Verificação da operadora" to "FALHOU (pode ser número falsificado)")
@@ -138,7 +138,7 @@ private fun montarAnalise(ctx: android.content.Context, c: Call, numero: String?
 }
 
 @Composable
-fun AnaliseChamada(c: Call, numero: String?, oculto: Boolean) {
+fun AnaliseChamada(c: Call?, numero: String?, oculto: Boolean) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val a by produceState<Analise?>(null, numero) {

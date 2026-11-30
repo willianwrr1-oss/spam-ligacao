@@ -295,6 +295,43 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
 
+        item { SectionLabel("Testar") }
+        item {
+            var numSim by remember { mutableStateOf("11999990000") }
+            var esperar by remember { mutableStateOf(false) }
+            AppCard {
+                Text("Simular ligação recebida", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Mostra como aparece a notificação e a tela cheia, com a análise do número, sem ligação de verdade. Ao tocar em Atender, vê também a tela da chamada em andamento.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = numSim,
+                    onValueChange = { numSim = it.filter { ch -> ch.isDigit() || ch == '+' } },
+                    label = { Text("Número que vai \"ligar\" (vazio = oculto)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SwitchRow(
+                    title = "Esperar 10 segundos",
+                    subtitle = "Dá tempo de bloquear a tela para testar como aparece com o celular bloqueado.",
+                    checked = esperar,
+                    onChange = { esperar = it }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        com.willian.escudo.call.Simulacao.iniciar(ctx, numSim, false, if (esperar) 10 else 0)
+                    }) { Text("Notificação") }
+                    Button(onClick = {
+                        com.willian.escudo.call.Simulacao.iniciar(ctx, numSim, true, if (esperar) 10 else 0)
+                    }) { Text("Tela cheia") }
+                }
+            }
+        }
         item { SectionLabel("Backup") }
         item {
             AppCard {

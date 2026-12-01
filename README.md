@@ -166,3 +166,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.23.0
 - Filtro (Início) no layout "Escudo central": escudo grande com anel e status "Protegido", interruptor logo abaixo, contadores compactos centralizados e gráfico de 7 dias reduzido.
+
+## 1.23.1
+- Contatos: removida a seta que expandia o cartão; tocar no contato abre direto a tela de detalhes.

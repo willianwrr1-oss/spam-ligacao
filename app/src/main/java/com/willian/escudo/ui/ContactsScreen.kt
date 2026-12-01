@@ -37,6 +37,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Surface
@@ -113,6 +116,9 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
     var editando by remember { mutableStateOf<ContactsRepo.Contato?>(null) }
     var novo by remember { mutableStateOf(false) }
     var filtro by remember { mutableStateOf(0) }
+    var buscaAberta by remember { mutableStateOf(false) }
+    var expandido by remember { mutableStateOf<Long?>(null) }
+    val zapOk = remember { temWhatsApp(ctx) }
     var iConta by remember { mutableStateOf(0) }
     var confirmaCopia by remember { mutableStateOf(false) }
     var copiando by remember { mutableStateOf(false) }
@@ -141,6 +147,7 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
                 when (filtro) {
                     1 -> c.origem == ContactsRepo.Origem.GOOGLE
                     2 -> c.origem != ContactsRepo.Origem.GOOGLE
+                    3 -> c.favorito
                     else -> true
                 }
         }
@@ -172,11 +179,20 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
         item {
             ScreenHeader("Contatos", if (temLer) "${contatos.size} com telefone" else null) {
                 if (temLer) {
+                    IconButton(onClick = {
+                        buscaAberta = !buscaAberta
+                        if (!buscaAberta) busca = ""
+                    }) {
+                        Icon(Icons.Filled.Search, contentDescription = "Buscar")
+                    }
+                    IconButton(onClick = { novo = true }) {
+                        Icon(Icons.Filled.PersonAdd, contentDescription = "Novo contato")
+                    }
                     Box {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
@@ -249,7 +265,7 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
                     }
                 }
             }
-            item {
+            if (buscaAberta) item {
                 OutlinedTextField(
                     value = busca,
                     onValueChange = { busca = it },
@@ -262,36 +278,40 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
                         .padding(bottom = 8.dp)
                 )
             }
-            val favoritos = contatos.filter { it.favorito }.take(12)
-            if (favoritos.isNotEmpty() && busca.isBlank()) {
-                item {
-                    Column(Modifier.padding(bottom = 4.dp)) {
-                        Text(
-                            "Favoritos",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 8.dp)
-                        )
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            favoritos.forEach { f -> Favorito(f) { pedir(f, null) } }
-                        }
-                    }
-                }
-            }
             item {
+                val cs = MaterialTheme.colorScheme
+                val rotulos = listOf("Todos", "Favoritos", "No Google", "Fora ($foraDoGoogle)")
+                val ordem = listOf(0, 3, 1, 2)
                 Row(
                     Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cs.surfaceContainerHigh)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Chip("Todos", filtro == 0, { filtro = 0 })
-                    Chip("No Google", filtro == 1, { filtro = 1 })
-                    Chip("Fora do Google ($foraDoGoogle)", filtro == 2, { filtro = 2 })
+                    rotulos.forEachIndexed { i, r ->
+                        val sel = filtro == ordem[i]
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(if (sel) cs.surface else androidx.compose.ui.graphics.Color.Transparent)
+                                .clickable { filtro = ordem[i]; expandido = null }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                r,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                color = if (sel) cs.onSurface else cs.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
             items(itens) { item ->
@@ -304,20 +324,20 @@ fun ContactsScreen(tick: Int, aoEditarNumero: (String) -> Unit) {
                         modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp)
                     )
                 } else if (item is ContactsRepo.Contato) {
-                    LinhaContato(item, chips, { aberto = item }) { ch -> pedir(item, ch) }
+                    CartaoContato(
+                        c = item,
+                        chips = chips,
+                        zapOk = zapOk,
+                        expandido = expandido == item.id,
+                        aoAlternar = { expandido = if (expandido == item.id) null else item.id },
+                        aoDetalhes = { aberto = item },
+                        aoLigar = { ch -> pedir(item, ch) }
+                    )
                 }
             }
         }
     }
     BarraRolagem(listState, itens)
-    if (temLer) {
-        FloatingActionButton(
-            onClick = { novo = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        ) { Icon(Icons.Filled.PersonAdd, contentDescription = "Novo contato") }
-    }
     }
 
     if (dialogoConta) {
@@ -737,6 +757,125 @@ private fun BotaoChipRapido(numero: Int, cor: androidx.compose.ui.graphics.Color
         contentAlignment = Alignment.Center
     ) {
         Text(numero.toString(), fontWeight = FontWeight.Bold, color = cor)
+    }
+}
+
+@Composable
+private fun PilulaAcao(
+    texto: String?,
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    cor: androidx.compose.ui.graphics.Color,
+    aoClicar: () -> Unit
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(cor.copy(alpha = 0.16f))
+            .clickable(onClick = aoClicar)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icone, contentDescription = texto, tint = cor, modifier = Modifier.size(16.dp))
+        if (texto != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(texto, style = MaterialTheme.typography.labelLarge, color = cor)
+        }
+    }
+}
+
+@Composable
+private fun CartaoContato(
+    c: ContactsRepo.Contato,
+    chips: List<SimRepo.Chip>,
+    zapOk: Boolean,
+    expandido: Boolean,
+    aoAlternar: () -> Unit,
+    aoDetalhes: () -> Unit,
+    aoLigar: (SimRepo.Chip?) -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val numeros by produceState(emptyList<ContactsRepo.Numero>(), c.id, expandido) {
+        value = if (expandido) withContext(Dispatchers.IO) { ContactsRepo.numeros(ctx, c.id) } else emptyList()
+    }
+    val primeiro = numeros.firstOrNull()?.numero
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(cs.surfaceContainerLow)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = aoAlternar)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AvatarContato(c, 44)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    c.nome,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                val sub = when {
+                    expandido && primeiro != null -> primeiro
+                    c.origem != ContactsRepo.Origem.GOOGLE -> c.rotuloOrigem
+                    else -> ""
+                }
+                if (sub.isNotBlank()) {
+                    Text(
+                        sub,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+            }
+            if (c.favorito) {
+                Icon(Icons.Filled.Star, contentDescription = "Favorito", tint = Ambar, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(
+                if (expandido) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = cs.onSurfaceVariant
+            )
+        }
+        if (expandido) {
+            Row(
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 68.dp, end = 12.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (chips.size >= 2) {
+                    chips.take(2).forEachIndexed { i, ch ->
+                        PilulaAcao(
+                            "Chip ${if (ch.slot > 0) ch.slot else i + 1}",
+                            Icons.Filled.Call,
+                            if (i == 0) Verde else cs.primary
+                        ) { aoLigar(ch) }
+                    }
+                } else {
+                    PilulaAcao("Ligar", Icons.Filled.Call, Verde) { aoLigar(null) }
+                }
+                if (zapOk && primeiro != null) {
+                    PilulaAcao("WhatsApp", Icons.Filled.Chat, androidx.compose.ui.graphics.Color(0xFF25D366)) {
+                        abrirConversaZap(ctx, primeiro)
+                    }
+                }
+                if (primeiro != null) {
+                    PilulaAcao("SMS", Icons.Filled.Message, cs.onSurfaceVariant) { abrirMensagem(ctx, primeiro) }
+                }
+                PilulaAcao("Detalhes", Icons.Filled.Info, cs.onSurfaceVariant, aoDetalhes)
+            }
+        }
     }
 }
 

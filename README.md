@@ -157,3 +157,12 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.21.3
 - Corrige erro de compilação (import indevido) na tela de editar contato.
+
+## 1.22.0
+- Contatos no layout "Painel com abas": abas Todos/Favoritos/No Google/Fora, busca e novo contato no cabeçalho, cada contato em cartão que expande com Chip 1, Chip 2, WhatsApp, SMS e Detalhes. Removidos a faixa de favoritos e o botão flutuante.
+
+## 1.22.1
+- Recentes: o canto direito mostra data e horário (dd/MM e HH:mm) em vez de dia da semana.
+
+## 1.23.0
+- Filtro (Início) no layout "Escudo central": escudo grande com anel e status "Protegido", interruptor logo abaixo, contadores compactos centralizados e gráfico de 7 dias reduzido.

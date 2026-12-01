@@ -92,19 +92,13 @@ private fun tipoIcone(t: Int): ImageVector = when (t) {
 private fun duracaoTexto(s: Long): String =
     if (s <= 0) "" else " · " + String.format(Locale.US, "%d:%02d", s / 60, s % 60)
 
-/** Hoje: hora; últimos 6 dias: dia da semana; antes disso: data completa. */
+/** Data e horário em duas linhas: "01/12" e "11:22" (com o ano se não for o atual). */
 private fun diaTexto(t: Long): String {
-    val agora = System.currentTimeMillis()
-    val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
-    val h = java.util.Calendar.getInstance()
-    val hoje = c.get(java.util.Calendar.YEAR) == h.get(java.util.Calendar.YEAR) &&
-        c.get(java.util.Calendar.DAY_OF_YEAR) == h.get(java.util.Calendar.DAY_OF_YEAR)
     val br = Locale("pt", "BR")
-    return when {
-        hoje -> SimpleDateFormat("HH:mm", br).format(Date(t))
-        agora - t < 6L * 24 * 3600_000 -> SimpleDateFormat("EEEE", br).format(Date(t))
-        else -> SimpleDateFormat("dd/MM/yyyy", br).format(Date(t))
-    }
+    val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
+    val mesmoAno = c.get(java.util.Calendar.YEAR) == java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val data = SimpleDateFormat(if (mesmoAno) "dd/MM" else "dd/MM/yy", br).format(Date(t))
+    return data + "\n" + SimpleDateFormat("HH:mm", br).format(Date(t))
 }
 
 @Composable
@@ -238,6 +232,7 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
                 }
                 Text(
                     diaTexto(r.data),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant
                 )

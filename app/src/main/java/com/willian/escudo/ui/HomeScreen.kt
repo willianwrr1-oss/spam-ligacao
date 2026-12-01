@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -152,9 +153,9 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit) {
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Estatistica("Bloqueadas hoje", bloqueadasHoje, MaterialTheme.colorScheme.error, Modifier.weight(1f))
-                Estatistica("Silenciadas hoje", silenciadasHoje, com.willian.escudo.ui.Ambar, Modifier.weight(1f))
-                Estatistica("Total bloqueadas", totalBloqueadas, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                Estatistica("Bloqueadas", bloqueadasHoje, MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                Estatistica("Silenciadas", silenciadasHoje, com.willian.escudo.ui.Ambar, Modifier.weight(1f))
+                Estatistica("Total", totalBloqueadas, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
             }
         }
 
@@ -190,54 +191,59 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit) {
 private fun Hero(papel: Boolean, ligado: Boolean, aoMudar: (Boolean) -> Unit, aoAtivar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val ativo = papel && ligado
-    val fundo = if (ativo) cs.primaryContainer else cs.surfaceContainerHigh
-    val textoCor = if (ativo) cs.onPrimaryContainer else cs.onSurface
-    AppCard(color = fundo) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(if (ativo) cs.primary else cs.outline),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.Security,
-                    contentDescription = null,
-                    tint = if (ativo) cs.onPrimary else cs.surface,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    when {
-                        !papel -> "Filtro não ativado"
-                        ligado -> "Proteção ativa"
-                        else -> "Filtro desligado"
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = textoCor
-                )
-                Text(
-                    when {
-                        !papel -> "Defina o Chamadas PRO como app de identificação e filtro de chamadas."
-                        ligado -> "As regras estão valendo para chamadas recebidas."
-                        else -> "Nenhuma chamada está sendo filtrada."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = textoCor.copy(alpha = 0.8f)
-                )
-            }
+    val cor = if (ativo) Verde else cs.outline
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(112.dp)
+                .clip(CircleShape)
+                .background(cs.surfaceContainerLow)
+                .border(7.dp, cor.copy(alpha = 0.28f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Security,
+                contentDescription = null,
+                tint = cor,
+                modifier = Modifier.size(52.dp)
+            )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            when {
+                !papel -> "Filtro não ativado"
+                ligado -> "Protegido"
+                else -> "Filtro desligado"
+            },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (ativo) cs.onSurface else cs.onSurfaceVariant
+        )
+        Text(
+            when {
+                !papel -> "Defina o Chamadas PRO como app de identificação e filtro de chamadas."
+                ligado -> "As regras estão valendo para chamadas recebidas."
+                else -> "Nenhuma chamada está sendo filtrada."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
+        )
+        Spacer(Modifier.height(12.dp))
         if (!papel) {
             Button(onClick = aoAtivar, modifier = Modifier.fillMaxWidth()) {
                 Text("Ativar filtro de chamadas")
             }
         } else {
-            SwitchRow(title = "Filtro ligado", checked = ligado, onChange = aoMudar)
+            AppCard(Modifier.fillMaxWidth()) {
+                SwitchRow(title = "Filtro ligado", checked = ligado, onChange = aoMudar)
+            }
         }
     }
 }
@@ -248,16 +254,18 @@ private fun Estatistica(rotulo: String, valor: Int, cor: Color, modifier: Modifi
         modifier
             .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(14.dp)
+            .padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             valor.toString(),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = cor
         )
         Text(
             rotulo,
+            maxLines = 1,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -278,15 +286,15 @@ private fun GraficoSemana(log: List<LogEntry>) {
 
     AppCard {
         Text(
-            "Bloqueios nos últimos 7 dias",
-            style = MaterialTheme.typography.titleMedium,
+            "Últimos 7 dias",
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(110.dp),
+                .height(84.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -301,7 +309,7 @@ private fun GraficoSemana(log: List<LogEntry>) {
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant
                     )
-                    val altura = (64f * n / maior).coerceAtLeast(4f)
+                    val altura = (36f * n / maior).coerceAtLeast(4f)
                     Box(
                         Modifier
                             .width(18.dp)

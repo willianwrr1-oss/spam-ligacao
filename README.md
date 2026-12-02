@@ -182,3 +182,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.26.0 – Recentes no novo estilo: filtros por tipo (com contagem), grupos Hoje/Ontem, cartões arredondados e botão de ligar direto na linha
 
 ## 1.27.0 – Regras no novo estilo: resumo (ativas/ocorrências/total), filtros por ação, cartões com faixa colorida
+
+## 1.28.0 – Ajustes no novo estilo (cartão de abertura, rótulos de seção, cartões mais arredondados); workflow: checkout@v5 e setup-java@v5

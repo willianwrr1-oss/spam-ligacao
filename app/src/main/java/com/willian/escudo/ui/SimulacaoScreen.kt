@@ -1,6 +1,10 @@
 package com.willian.escudo.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CallEnd
@@ -61,6 +63,7 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
     var teclado by remember { mutableStateOf(false) }
     var espera by remember { mutableStateOf(false) }
     var cartao by remember { mutableStateOf(false) }
+    var digitados by remember { mutableStateOf("") }
     val oculto = numero.isBlank()
     val bonito = PhoneUtil.pretty(numero, oculto)
     val nome by produceState<String?>(null, numero) {
@@ -97,6 +100,14 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
         return
     }
 
+    val tocando = !atendida
+    val cronometro = "%02d:%02d".format(segundos / 60, segundos % 60)
+    val status = when {
+        tocando -> "Chamada recebida"
+        espera -> "Em espera · $cronometro"
+        else -> cronometro
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -105,14 +116,17 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
+        // Único elemento que diferencia a simulação da chamada real.
         Text(
-            "SIMULAÇÃO — não é uma ligação de verdade · visual ${if (chamadaCyber()) "Cyber" else "Roxo"}",
-            style = MaterialTheme.typography.labelMedium,
+            "SIMULAÇÃO · visual ${if (chamadaCyber()) "Cyber" else "Roxo"}",
+            style = MaterialTheme.typography.labelSmall,
             color = cs.tertiary,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp
         )
-        if (!atendida) {
+
+        if (tocando) {
             Spacer(Modifier.height(8.dp))
             FaixaPossivelGolpe(
                 72,
@@ -120,36 +134,79 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
                 exemplo = true
             )
         }
-        AvatarChamada(foto, ondas = !atendida, tamanho = 140)
+
+        Spacer(Modifier.weight(1f))
+
+        AvatarChamada(foto, ondas = tocando)
+        Spacer(Modifier.height(6.dp))
         Text(
             nome ?: bonito,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             color = cs.onBackground
         )
-        if (nome != null) Text(bonito, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
+        if (nome != null) {
+            Text(bonito, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
+        }
         PhoneUtil.origem(numero)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(status, style = MaterialTheme.typography.titleMedium, color = cs.primary)
         Text(
-            if (atendida) "%02d:%02d".format(segundos / 60, segundos % 60) else "Chamada recebida",
-            style = MaterialTheme.typography.titleMedium,
-            color = cs.onBackground
+            "Áudio HD",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = cs.tertiary,
+            textAlign = TextAlign.Center
         )
-        Text("Áudio HD (exemplo)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.tertiary)
+        Text(
+            if (tocando) "Recebida no Chip 1" else "Chip 1",
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
 
-        Spacer(Modifier.height(10.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        if (tocando) {
+            Spacer(Modifier.height(10.dp))
             AnaliseChamada(null, numero, oculto)
         }
-        Spacer(Modifier.height(10.dp))
 
-        if (!atendida) {
+        if (teclado && !tocando) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                digitados.takeLast(18),
+                fontSize = 22.sp,
+                maxLines = 1,
+                color = cs.onBackground,
+                modifier = Modifier.height(30.dp)
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        if (tocando) {
             BotaoDeslizar(aoRecusar = { aoFechar() }, aoAtender = { atendida = true; aoAtender() })
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(6.dp))
+            if (!oculto) {
+                TextButton(onClick = { aoFechar() }) {
+                    Text("Recusar e bloquear este número", color = cs.error)
+                }
+                val pp = PhoneUtil.parse(numero)
+                if (!pp.international && pp.ddd.isNotEmpty() && pp.national.length >= 10) {
+                    TextButton(onClick = { aoFechar() }) {
+                        Text("Recusar e bloquear tudo que começa com ${pp.national.take(7)}", color = cs.error)
+                    }
+                }
+            }
         } else {
+            if (teclado) {
+                Keypad(aoTocar = { ch -> digitados += ch }, tamanho = 60)
+                Spacer(Modifier.height(12.dp))
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 BotaoGrade(if (mudo) Icons.Filled.MicOff else Icons.Filled.Mic, "Mudo", mudo) { mudo = !mudo }
                 BotaoGrade(Icons.Filled.Dialpad, "Teclado", teclado) { teclado = !teclado }
@@ -157,13 +214,16 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                BotaoGrade(Icons.Filled.Pause, "Espera", espera) { espera = !espera }
+                BotaoGrade(
+                    if (espera) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    "Espera", espera
+                ) { espera = !espera }
                 BotaoGrade(Icons.Filled.PersonAdd, "Adicionar") { }
-                BotaoGrade(Icons.Filled.Block, "Bloquear") { }
+                BotaoGrade(Icons.Filled.Block, "Bloquear") { cartao = true }
             }
             Spacer(Modifier.height(18.dp))
             BotaoEncerrar("Desligar", Icons.Filled.CallEnd) { cartao = true }
-            Spacer(Modifier.height(24.dp))
         }
+        Spacer(Modifier.height(24.dp))
     }
 }

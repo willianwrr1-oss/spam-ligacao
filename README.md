@@ -194,3 +194,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.31.1 – Regras: devolvido o ícone do tipo em cada cartão; Backup: removido o botão manual "Salvar backup" (fica o automático diário às 0h00, Fazer agora e Restaurar)
 
 ## 1.31.2 – Visual da tela de chamada: miniaturas de Roxo/Cyber em Ajustes, Cyber mais marcante (fundo azul-petróleo e anel ciano na foto) e a simulação mostra qual visual está em uso
+
+## 1.31.3 – Simulação de chamada agora usa o mesmo layout da tela real (avatar, textos, análise, botões de recusar/bloquear, grade de controles e teclado); só aparece o rótulo "SIMULAÇÃO" no topo

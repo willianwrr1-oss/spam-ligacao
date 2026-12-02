@@ -198,3 +198,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.31.3 – Simulação de chamada agora usa o mesmo layout da tela real (avatar, textos, análise, botões de recusar/bloquear, grade de controles e teclado); só aparece o rótulo "SIMULAÇÃO" no topo
 
 ## 1.31.4 – Início: o radar agora gira a volta inteira (o gradiente angular ficava parado e só aparecia em 1/4 do círculo; agora gira junto com o arco)
+
+## 1.32.0 – Ajustes: botão "Organizar" no topo; cada bloco ganha setas ▲▼ para mudar de posição, com "Restaurar ordem padrão". A ordem fica salva (entra no backup) e "Sobre" permanece no fim

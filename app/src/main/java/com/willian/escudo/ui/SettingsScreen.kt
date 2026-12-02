@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -136,12 +138,8 @@ fun SettingsScreen(tick: Int = 0) {
         )
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item { ScreenHeader("Ajustes") }
+    val blocos = mutableMapOf<String, LazyListScope.() -> Unit>()
+    blocos["rigor"] = {
         item { SectionLabel("Nível de rigor da defesa") }
         item {
             AppCard {
@@ -185,7 +183,8 @@ fun SettingsScreen(tick: Int = 0) {
                 )
             }
         }
-
+    }
+    blocos["backup"] = {
         item { SectionLabel("Backup") }
         item {
             AppCard {
@@ -245,7 +244,8 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
-
+    }
+    blocos["aparencia"] = {
         item { SectionLabel("Aparência") }
         item {
             AppCard {
@@ -302,7 +302,8 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
-
+    }
+    blocos["servicos"] = {
         item { SectionLabel("Serviços nativos do Android") }
         item {
             val papelFiltro = papelRetido(ctx, RoleManager.ROLE_CALL_SCREENING)
@@ -346,7 +347,8 @@ fun SettingsScreen(tick: Int = 0) {
                 )
             }
         }
-
+    }
+    blocos["teclado"] = {
         item { SectionLabel("Teclado do discador") }
         item {
             val estilos = listOf(
@@ -381,6 +383,8 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
+    }
+    blocos["chamada"] = {
         item { SectionLabel("Tela de chamada") }
         item {
             AppCard {
@@ -447,7 +451,8 @@ fun SettingsScreen(tick: Int = 0) {
                 )
             }
         }
-
+    }
+    blocos["telefone"] = {
         item { SectionLabel("Telefone") }
         item {
             AppCard {
@@ -509,6 +514,8 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
+    }
+    blocos["protecao"] = {
         item { SectionLabel("Proteção") }
         item {
             AppCard {
@@ -545,7 +552,8 @@ fun SettingsScreen(tick: Int = 0) {
                 )
             }
         }
-
+    }
+    blocos["ia"] = {
         item { SectionLabel("Inteligência") }
         item {
             var ligada by remember { mutableStateOf(com.willian.escudo.data.IaConfig.ligada(ctx)) }
@@ -617,6 +625,8 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
+    }
+    blocos["testar"] = {
         item { SectionLabel("Testar") }
         item {
             var numSim by remember { mutableStateOf("11999990000") }
@@ -654,6 +664,8 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
+    }
+    blocos["sobre"] = {
         item { SectionLabel("Sobre") }
         item {
             AppCard {
@@ -695,6 +707,74 @@ fun SettingsScreen(tick: Int = 0) {
                     color = cs.onSurfaceVariant
                 )
             }
+        }
+    }
+    val padrao = listOf("rigor", "backup", "aparencia", "servicos", "teclado", "chamada", "telefone", "protecao", "ia", "testar")
+    val nomesBloco = mapOf(
+        "rigor" to "Nível de rigor da defesa", "backup" to "Backup", "aparencia" to "Aparência",
+        "servicos" to "Serviços nativos do Android", "teclado" to "Teclado do discador",
+        "chamada" to "Tela de chamada", "telefone" to "Telefone", "protecao" to "Proteção",
+        "ia" to "Inteligência", "testar" to "Testar"
+    )
+    // Ordem salva, ignorando ids desconhecidos e acrescentando no fim os que faltarem.
+    val ordem: List<String> = remember(st.ordemAjustes) {
+        val salva = st.ordemAjustes.split(",").filter { it in padrao }.distinct()
+        salva + padrao.filter { it !in salva }
+    }
+    var organizando by remember { mutableStateOf(false) }
+    fun mover(id: String, delta: Int) {
+        val l = ordem.toMutableList()
+        val i = l.indexOf(id)
+        val j = i + delta
+        if (i < 0 || j < 0 || j >= l.size) return
+        l[i] = l[j]
+        l[j] = id
+        Store.updateSettings { it.copy(ordemAjustes = l.joinToString(",")) }
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            ScreenHeader("Ajustes") {
+                TextButton(onClick = { organizando = !organizando }) {
+                    Text(if (organizando) "Concluir" else "Organizar")
+                }
+            }
+        }
+        if (organizando) {
+            item {
+                Text(
+                    "Use as setas para mudar a posição dos blocos. \"Sobre\" fica sempre no fim.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant
+                )
+            }
+            ordem.forEachIndexed { pos, id ->
+                item(key = "org_$id") {
+                    AppCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                nomesBloco[id] ?: id,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { mover(id, -1) }, enabled = pos > 0) { Text("▲") }
+                            TextButton(onClick = { mover(id, 1) }, enabled = pos < ordem.size - 1) { Text("▼") }
+                        }
+                    }
+                }
+            }
+            item {
+                TextButton(onClick = { Store.updateSettings { it.copy(ordemAjustes = "") } }) {
+                    Text("Restaurar ordem padrão")
+                }
+            }
+        } else {
+            ordem.forEach { id -> blocos[id]?.invoke(this) }
+            blocos["sobre"]?.invoke(this)
         }
     }
 }

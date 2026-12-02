@@ -152,7 +152,9 @@ data class AppSettings(
     /** Visual da tela de chamada: 0 roxo clássico, 1 Cyber. */
     val visualChamada: Int = 0,
     /** Nível de rigor da defesa: 0 equilibrado (só regras), 1 rigoroso (+ nota alta da IA), 2 fortaleza (só contatos e exceções). */
-    val nivelRigor: Int = 0
+    val nivelRigor: Int = 0,
+    /** Ordem dos blocos de Ajustes (ids separados por vírgula); vazio = ordem padrão. */
+    val ordemAjustes: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("masterOn", masterOn)
@@ -169,6 +171,7 @@ data class AppSettings(
         put("estiloTeclado", estiloTeclado)
         put("visualChamada", visualChamada)
         put("nivelRigor", nivelRigor)
+        put("ordemAjustes", ordemAjustes)
     }
 
     companion object {
@@ -186,7 +189,8 @@ data class AppSettings(
             rotulosChips = o.optString("rotulosChips", ""),
             estiloTeclado = o.optInt("estiloTeclado", 1),
             visualChamada = o.optInt("visualChamada", 0),
-            nivelRigor = o.optInt("nivelRigor", 0)
+            nivelRigor = o.optInt("nivelRigor", 0),
+            ordemAjustes = o.optString("ordemAjustes", "")
         )
     }
 }

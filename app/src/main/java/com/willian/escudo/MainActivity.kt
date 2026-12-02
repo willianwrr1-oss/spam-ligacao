@@ -16,12 +16,8 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,10 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.willian.escudo.data.Store
+import com.willian.escudo.ui.BarraFlutuante
 import com.willian.escudo.ui.ContactsScreen
 import com.willian.escudo.ui.DialpadScreen
 import com.willian.escudo.ui.EscudoTheme
 import com.willian.escudo.ui.FiltroScreen
+import com.willian.escudo.ui.ItemNav
 import com.willian.escudo.ui.RecentsScreen
 import com.willian.escudo.ui.SettingsScreen
 
@@ -126,26 +124,15 @@ private fun AppRoot(nav: Nav, tick: Int, discar: String?, consumido: () -> Unit)
     }
     BackHandler(enabled = nav.pilha.isNotEmpty()) { nav.voltar() }
     val itens = listOf(
-        Triple("Teclado", Icons.Filled.Dialpad, 0),
-        Triple("Recentes", Icons.Filled.AccessTime, 1),
-        Triple("Contatos", Icons.Filled.Contacts, 2),
-        Triple("Filtro", Icons.Filled.Security, 3),
-        Triple("Ajustes", Icons.Filled.Settings, 4)
+        ItemNav("Recentes", Icons.Filled.AccessTime, 1),
+        ItemNav("Contatos", Icons.Filled.Contacts, 2),
+        ItemNav("Teclado", Icons.Filled.Dialpad, 0),
+        ItemNav("Filtro", Icons.Filled.Security, 3),
+        ItemNav("Ajustes", Icons.Filled.Settings, 4)
     )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar {
-                itens.forEach { (nome, icone, i) ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { nav.ir(i) },
-                        icon = { Icon(icone, contentDescription = nome) },
-                        label = { Text(nome) }
-                    )
-                }
-            }
-        }
+        bottomBar = { BarraFlutuante(itens, tab) { nav.ir(it) } }
     ) { padding ->
         Box(
             Modifier

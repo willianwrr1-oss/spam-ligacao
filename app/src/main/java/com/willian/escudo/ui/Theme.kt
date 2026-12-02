@@ -105,6 +105,34 @@ private fun esquemaEscuro(a: Accent, amoled: Boolean): ColorScheme = darkColorSc
     onErrorContainer = Color(0xFFF9DEDC)
 )
 
+private fun esquemaCyber(): ColorScheme = darkColorScheme(
+    primary = Color(0xFF00E5FF),
+    onPrimary = Color(0xFF041019),
+    primaryContainer = Color(0xFF0E3A44),
+    onPrimaryContainer = Color(0xFFB8F4FF),
+    secondary = Color(0xFF00E5FF),
+    onSecondary = Color(0xFF041019),
+    secondaryContainer = Color(0xFF0E3A44),
+    onSecondaryContainer = Color(0xFFB8F4FF),
+    tertiary = Color(0xFF00E5FF),
+    background = Color(0xFF0B0E14),
+    onBackground = Color(0xFFF8FAFC),
+    surface = Color(0xFF131822),
+    onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1C2333),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF64748B),
+    outlineVariant = Color(0xFF242C3D),
+    surfaceContainerLowest = Color(0xFF080A10),
+    surfaceContainerLow = Color(0xFF0F131B),
+    surfaceContainer = Color(0xFF131822),
+    surfaceContainerHigh = Color(0xFF1C2333),
+    surfaceContainerHighest = Color(0xFF242C3D),
+    error = Color(0xFFFF2A5F),
+    errorContainer = Color(0xFF4A1020),
+    onErrorContainer = Color(0xFFFFD9E2)
+)
+
 @Composable
 fun EscudoTheme(s: AppSettings, content: @Composable () -> Unit) {
     val sistemaEscuro = isSystemInDarkTheme()
@@ -118,7 +146,9 @@ fun EscudoTheme(s: AppSettings, content: @Composable () -> Unit) {
     val accent = Accents[s.accent.coerceIn(0, Accents.lastIndex)]
 
     var scheme: ColorScheme =
-        if (s.dynamicColor && Build.VERSION.SDK_INT >= 31) {
+        if (s.themeMode == 4) {
+            esquemaCyber()
+        } else if (s.dynamicColor && Build.VERSION.SDK_INT >= 31) {
             if (escuro) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         } else if (escuro) {
             esquemaEscuro(accent, amoled)

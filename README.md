@@ -169,3 +169,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.23.1
 - Contatos: removida a seta que expandia o cartão; tocar no contato abre direto a tela de detalhes.
+
+## 1.24.0
+- Novo tema "Cyber" (Ajustes > Aparência): escuro azulado com destaque ciano.
+- Barra inferior flutuante com cantos arredondados e sombra; o Teclado fica no centro, em destaque (ordem: Recentes, Contatos, Teclado, Filtro, Ajustes).

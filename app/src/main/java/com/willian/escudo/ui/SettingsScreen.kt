@@ -153,7 +153,7 @@ fun SettingsScreen(tick: Int = 0) {
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("Sistema", "Claro", "Escuro", "AMOLED").forEachIndexed { i, nome ->
+                    listOf("Sistema", "Claro", "Escuro", "AMOLED", "Cyber").forEachIndexed { i, nome ->
                         Chip(nome, st.themeMode == i, { Store.updateSettings { it.copy(themeMode = i) } })
                     }
                 }

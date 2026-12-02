@@ -84,7 +84,7 @@ fun FundoChamada(conteudo: @Composable () -> Unit) {
     val cfg by com.willian.escudo.data.Store.settings.collectAsState()
     val noturno = when (cfg.themeMode) {
         1 -> false
-        2, 3 -> true
+        2, 3, 4 -> true
         else -> androidx.compose.foundation.isSystemInDarkTheme()
     }
     MaterialTheme(colorScheme = esquema, typography = MaterialTheme.typography) {

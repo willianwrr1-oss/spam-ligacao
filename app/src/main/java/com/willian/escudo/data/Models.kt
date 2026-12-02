@@ -147,7 +147,7 @@ data class AppSettings(
     val numerosChips: String = "",
     /** Rótulos dos chips digitados pelo usuário, ex. "Vivo" (JSON: chave do chip -> rótulo). */
     val rotulosChips: String = "",
-    /** Estilo do teclado do discador: 0 redondo, 1 linhas, 2 contorno, 3 pílulas. */
+    /** Estilo do teclado do discador: 0 redondo, 1 linhas, 2 contorno, 3 pílulas, 4 moderno. */
     val estiloTeclado: Int = 1
 ) {
     fun toJson(): JSONObject = JSONObject().apply {

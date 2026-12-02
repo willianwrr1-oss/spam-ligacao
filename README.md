@@ -184,3 +184,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.27.0 – Regras no novo estilo: resumo (ativas/ocorrências/total), filtros por ação, cartões com faixa colorida
 
 ## 1.28.0 – Ajustes no novo estilo (cartão de abertura, rótulos de seção, cartões mais arredondados); workflow: checkout@v5 e setup-java@v5
+
+## 1.29.0 – Teclado: novo estilo "Moderno" (cartões arredondados com contorno suave), escolhido em Ajustes > Teclado do discador; os 4 estilos anteriores continuam

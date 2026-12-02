@@ -235,7 +235,8 @@ fun SettingsScreen(tick: Int = 0) {
                 "Redondo" to "Teclas redondas preenchidas",
                 "Linhas" to "Grade com linhas finas, sem fundo",
                 "Contorno" to "Teclas redondas só com contorno",
-                "Pílulas" to "Teclas largas em formato de pílula"
+                "Pílulas" to "Teclas largas em formato de pílula",
+                "Moderno" to "Cartões arredondados com contorno suave (novo visual)"
             )
             AppCard {
                 Text("Escolha o estilo das teclas na tela de teclado.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)

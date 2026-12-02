@@ -95,7 +95,7 @@ private fun posNoTexto(exibido: String, k: Int): Int {
 
 /**
  * Teclado numérico reaproveitado no discador e na tela de chamada (tons DTMF).
- * estilo: 0 redondo, 1 linhas, 2 contorno, 3 pílulas.
+ * estilo: 0 redondo, 1 linhas, 2 contorno, 3 pílulas, 4 moderno (cartões arredondados).
  */
 @Composable
 fun Keypad(
@@ -104,12 +104,12 @@ fun Keypad(
     tamanho: Int = 76,
     estilo: Int = 0
 ) {
-    val largo = estilo == 1 || estilo == 3
-    Column(verticalArrangement = Arrangement.spacedBy(if (estilo == 1) 0.dp else if (estilo == 3) 8.dp else 10.dp)) {
+    val largo = estilo == 1 || estilo == 3 || estilo == 4
+    Column(verticalArrangement = Arrangement.spacedBy(if (estilo == 1) 0.dp else if (estilo == 3) 8.dp else if (estilo == 4) 10.dp else 10.dp)) {
         TECLAS.chunked(3).forEach { linha ->
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = if (largo) Arrangement.spacedBy(if (estilo == 3) 8.dp else 0.dp) else Arrangement.SpaceEvenly
+                horizontalArrangement = if (largo) Arrangement.spacedBy(if (estilo == 3) 8.dp else if (estilo == 4) 10.dp else 0.dp) else Arrangement.SpaceEvenly
             ) {
                 linha.forEach { (d, letras) ->
                     Tecla(estilo, d, letras, tamanho, aoTocar, { if (d == "0") aoSegurarZero?.invoke() }, Modifier.then(if (largo) Modifier.weight(1f) else Modifier))
@@ -150,6 +150,22 @@ private fun Tecla(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(digito, fontSize = 26.sp, fontWeight = FontWeight.Normal, color = cs.onSurface)
                     if (letras.isNotEmpty()) Text(letras, fontSize = 8.sp, color = cs.onSurfaceVariant)
+                }
+            }
+        }
+        4 -> {
+            Box(
+                modificador
+                    .height((tamanho * 0.86f).dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(cs.surfaceContainer)
+                    .border(1.dp, cs.outlineVariant, RoundedCornerShape(22.dp))
+                    .then(toque),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(digito, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                    if (letras.isNotEmpty()) Text(letras, fontSize = 9.sp, letterSpacing = 1.sp, color = cs.onSurfaceVariant)
                 }
             }
         }
@@ -410,7 +426,7 @@ fun DialpadScreen(tick: Int, inicial: String?, consumido: () -> Unit) {
         Keypad(
             aoTocar = { inserir(it) },
             aoSegurarZero = { inserir('+') },
-            tamanho = if (st.estiloTeclado == 0 || st.estiloTeclado == 2) 72 else 70,
+            tamanho = if (st.estiloTeclado == 0 || st.estiloTeclado == 2) 72 else if (st.estiloTeclado == 4) 74 else 70,
             estilo = st.estiloTeclado
         )
 

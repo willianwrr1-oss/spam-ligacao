@@ -6,6 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -101,6 +104,26 @@ private fun diaTexto(t: Long): String {
     return data + "\n" + SimpleDateFormat("HH:mm", br).format(Date(t))
 }
 
+private fun casaFiltro(t: Int, f: Int): Boolean = when (f) {
+    1 -> t == CallLog.Calls.INCOMING_TYPE
+    2 -> t == CallLog.Calls.MISSED_TYPE || t == CallLog.Calls.REJECTED_TYPE
+    3 -> t == CallLog.Calls.OUTGOING_TYPE
+    4 -> t == CallLog.Calls.BLOCKED_TYPE
+    else -> true
+}
+
+private fun grupoDia(t: Long): String {
+    val hoje = java.util.Calendar.getInstance()
+    val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
+    fun mesmoDia(a: java.util.Calendar, b: java.util.Calendar) =
+        a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+            a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
+    if (mesmoDia(c, hoje)) return "Hoje"
+    hoje.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    if (mesmoDia(c, hoje)) return "Ontem"
+    return SimpleDateFormat("EEEE, dd/MM", Locale("pt", "BR")).format(Date(t))
+}
+
 @Composable
 fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     val ctx = LocalContext.current
@@ -116,37 +139,77 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     var alvo by remember { mutableStateOf<CallLogRepo.Registro?>(null) }
     var salvando by remember { mutableStateOf<String?>(null) }
     var bloqueando by remember { mutableStateOf<String?>(null) }
+    var ligarDireto by remember { mutableStateOf<String?>(null) }
     val ligarPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) alvo?.let { ligar(ctx, limparNumero(it.numero)) }
+        val n = ligarDireto ?: alvo?.numero
+        if (ok && n != null) ligar(ctx, limparNumero(n))
+        ligarDireto = null
     }
 
     val cs = MaterialTheme.colorScheme
     var busca by remember { mutableStateOf("") }
-    val filtrada = remember(lista, busca) {
+    var tipoFiltro by remember { mutableStateOf(0) }
+    val porBusca = remember(lista, busca) {
         val q = busca.trim().lowercase()
         val qd = q.filter { it.isDigit() }
         if (q.isEmpty()) lista else lista.filter {
             (it.nome ?: "").lowercase().contains(q) || (qd.isNotEmpty() && it.numero.filter { c -> c.isDigit() }.contains(qd))
         }
     }
+    val filtrada = remember(porBusca, tipoFiltro) { porBusca.filter { casaFiltro(it.tipo, tipoFiltro) } }
+    val linhas = remember(filtrada) {
+        val out = ArrayList<Any>()
+        var ult = ""
+        for (r in filtrada) {
+            val g = grupoDia(r.data)
+            if (g != ult) { out.add(g); ult = g }
+            out.add(r)
+        }
+        out
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp)
     ) {
         item { ScreenHeader("Ligações", null) }
         item {
             OutlinedTextField(
                 value = busca,
                 onValueChange = { busca = it },
-                placeholder = { Text("Pesquisar") },
+                placeholder = { Text("Pesquisar nome ou número") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(16.dp))
-            Text("Ligações recentes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val nomes = listOf("Todas", "Recebidas", "Perdidas", "Efetuadas", "Bloqueadas")
+                nomes.forEachIndexed { i, nome ->
+                    val n = porBusca.count { casaFiltro(it.tipo, i) }
+                    val sel = tipoFiltro == i
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) cs.primary else cs.surfaceContainerHigh)
+                            .clickable { tipoFiltro = i }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            "$nome ($n)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (sel) cs.onPrimary else cs.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(6.dp))
         }
 
@@ -158,91 +221,112 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
                     Button(onClick = { permissao.launch(Manifest.permission.READ_CALL_LOG) }) { Text("Permitir") }
                 }
             }
-        } else if (lista.isEmpty()) {
+        } else if (filtrada.isEmpty()) {
             item {
                 Text(
-                    "Nenhuma chamada no registro.",
+                    if (lista.isEmpty()) "Nenhuma chamada no registro." else "Nenhuma chamada neste filtro.",
                     color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp)
                 )
             }
         }
 
-        items(filtrada) { r ->
-            val oculto = r.numero.isBlank()
-            val ruim = r.tipo == CallLog.Calls.MISSED_TYPE ||
-                r.tipo == CallLog.Calls.REJECTED_TYPE || r.tipo == CallLog.Calls.BLOCKED_TYPE
-            val foto by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, r.numero) {
-                value = if (oculto) null else withContext(Dispatchers.IO) { FotoRepo.foto(ctx, r.numero)?.asImageBitmap() }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { alvo = r }
-                    .padding(vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
+        items(linhas) { x ->
+            if (x is String) {
+                Text(
+                    x.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp, start = 4.dp)
+                )
+            } else if (x is CallLogRepo.Registro) {
+                val r = x
+                val oculto = r.numero.isBlank()
+                val ruim = r.tipo == CallLog.Calls.MISSED_TYPE ||
+                    r.tipo == CallLog.Calls.REJECTED_TYPE || r.tipo == CallLog.Calls.BLOCKED_TYPE
+                val foto by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, r.numero) {
+                    value = if (oculto) null else withContext(Dispatchers.IO) { FotoRepo.foto(ctx, r.numero)?.asImageBitmap() }
+                }
+                Row(
                     Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(cs.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center
+                        .padding(vertical = 3.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(cs.surfaceContainer)
+                        .clickable { alvo = r }
+                        .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val img = foto
-                    if (img != null) {
-                        Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else {
-                        val ini = r.nome?.firstOrNull()?.uppercaseChar()
-                        if (ini != null && ini.isLetter()) {
-                            Text(ini.toString(), fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant)
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(if (ruim) cs.errorContainer else cs.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val img = foto
+                        if (img != null) {
+                            Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         } else {
-                            Icon(Icons.Filled.Person, contentDescription = null, tint = cs.onSurfaceVariant)
+                            val ini = r.nome?.firstOrNull()?.uppercaseChar()
+                            if (ini != null && ini.isLetter()) {
+                                Text(ini.toString(), fontWeight = FontWeight.Bold, color = if (ruim) cs.onErrorContainer else cs.onSurfaceVariant)
+                            } else {
+                                Icon(Icons.Filled.Person, contentDescription = null, tint = if (ruim) cs.onErrorContainer else cs.onSurfaceVariant)
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        r.nome ?: PhoneUtil.pretty(r.numero, oculto),
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (ruim) cs.error else cs.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            tipoIcone(r.tipo),
-                            contentDescription = null,
-                            tint = if (ruim) cs.error else cs.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            tipoTexto(r.tipo) + duracaoTexto(r.duracao) +
-                                (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: "") +
-                                (r.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
+                            r.nome ?: PhoneUtil.pretty(r.numero, oculto),
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (ruim) cs.error else cs.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                tipoIcone(r.tipo),
+                                contentDescription = null,
+                                tint = if (ruim) cs.error else cs.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                tipoTexto(r.tipo) + duracaoTexto(r.duracao) +
+                                    (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: "") +
+                                    (r.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Text(
+                        diaTexto(r.data),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                    if (!oculto) {
+                        IconButton(onClick = {
+                            if (temPermissao(ctx, Manifest.permission.CALL_PHONE)) {
+                                ligar(ctx, limparNumero(r.numero))
+                            } else {
+                                ligarDireto = r.numero
+                                ligarPerm.launch(Manifest.permission.CALL_PHONE)
+                            }
+                        }) {
+                            Icon(Icons.Filled.Call, contentDescription = "Ligar", tint = Verde, modifier = Modifier.size(22.dp))
+                        }
+                    } else {
+                        Spacer(Modifier.width(12.dp))
                     }
                 }
-                Text(
-                    diaTexto(r.data),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    Icons.Filled.Info,
-                    contentDescription = "Detalhes",
-                    tint = cs.primary,
-                    modifier = Modifier.size(22.dp)
-                )
             }
         }
     }

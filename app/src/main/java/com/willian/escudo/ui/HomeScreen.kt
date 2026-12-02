@@ -18,6 +18,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,7 +87,7 @@ private fun inicioDoDia(offsetDias: Int = 0): Long {
 }
 
 @Composable
-fun HomeScreen(tick: Int, abrirHistorico: () -> Unit) {
+fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = {}) {
     val ctx = LocalContext.current
     val st by Store.settings.collectAsState()
     val log by Store.log.collectAsState()
@@ -109,6 +120,7 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit) {
             Hero(
                 papel = papel,
                 ligado = st.masterOn,
+                bloqueadasHoje = bloqueadasHoje,
                 aoMudar = { v -> Store.updateSettings { it.copy(masterOn = v) } },
                 aoAtivar = {
                     try {
@@ -118,6 +130,13 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit) {
                     }
                 }
             )
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AtalhoFiltro(Icons.Filled.Add, "Nova regra", Ambar, abrirRegras)
+                AtalhoFiltro(Icons.Filled.History, "Histórico", MaterialTheme.colorScheme.primary, abrirHistorico)
+            }
         }
 
         if (!temContatos || !temNotif) {
@@ -188,7 +207,7 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit) {
 }
 
 @Composable
-private fun Hero(papel: Boolean, ligado: Boolean, aoMudar: (Boolean) -> Unit, aoAtivar: () -> Unit) {
+private fun Hero(papel: Boolean, ligado: Boolean, bloqueadasHoje: Int, aoMudar: (Boolean) -> Unit, aoAtivar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val ativo = papel && ligado
     val cor = if (ativo) Verde else cs.outline
@@ -198,20 +217,43 @@ private fun Hero(papel: Boolean, ligado: Boolean, aoMudar: (Boolean) -> Unit, ao
             .padding(top = 4.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            Modifier
-                .size(112.dp)
-                .clip(CircleShape)
-                .background(cs.surfaceContainerLow)
-                .border(7.dp, cor.copy(alpha = 0.28f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Filled.Security,
-                contentDescription = null,
-                tint = cor,
-                modifier = Modifier.size(52.dp)
-            )
+        val anim = rememberInfiniteTransition(label = "radar")
+        val onda1 by anim.animateFloat(
+            0.5f, 1f,
+            infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Restart),
+            label = "onda1"
+        )
+        val onda2 by anim.animateFloat(
+            0.5f, 1f,
+            infiniteRepeatable(tween(2800, delayMillis = 1400, easing = FastOutSlowInEasing), RepeatMode.Restart),
+            label = "onda2"
+        )
+        Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val raio = size.minDimension / 2f
+                drawCircle(cor.copy(alpha = 0.10f), raio * 0.92f, c, style = Stroke(1.dp.toPx()))
+                drawCircle(cor.copy(alpha = 0.14f), raio * 0.70f, c, style = Stroke(1.dp.toPx()))
+                if (ativo) {
+                    drawCircle(cor.copy(alpha = (1f - onda1) * 0.45f), raio * onda1, c, style = Stroke(2.dp.toPx()))
+                    drawCircle(cor.copy(alpha = (1f - onda2) * 0.45f), raio * onda2, c, style = Stroke(2.dp.toPx()))
+                }
+            }
+            Box(
+                Modifier
+                    .size(104.dp)
+                    .clip(CircleShape)
+                    .background(cs.surfaceContainerLow)
+                    .border(5.dp, cor.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Security,
+                    contentDescription = null,
+                    tint = cor,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(
@@ -227,7 +269,7 @@ private fun Hero(papel: Boolean, ligado: Boolean, aoMudar: (Boolean) -> Unit, ao
         Text(
             when {
                 !papel -> "Defina o Chamadas PRO como app de identificação e filtro de chamadas."
-                ligado -> "As regras estão valendo para chamadas recebidas."
+                ligado -> if (bloqueadasHoje > 0) "$bloqueadasHoje ameaças neutralizadas hoje" else "As regras estão valendo para chamadas recebidas."
                 else -> "Nenhuma chamada está sendo filtrada."
             },
             style = MaterialTheme.typography.bodySmall,
@@ -245,6 +287,29 @@ private fun Hero(papel: Boolean, ligado: Boolean, aoMudar: (Boolean) -> Unit, ao
                 SwitchRow(title = "Filtro ligado", checked = ligado, onChange = aoMudar)
             }
         }
+    }
+}
+
+@Composable
+private fun AtalhoFiltro(
+    icone: androidx.compose.ui.graphics.vector.ImageVector,
+    rotulo: String,
+    cor: Color,
+    aoClicar: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(cs.surfaceContainer)
+            .border(1.dp, cs.outlineVariant, RoundedCornerShape(16.dp))
+            .clickable(onClick = aoClicar)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icone, contentDescription = null, tint = cor, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(rotulo, style = MaterialTheme.typography.labelLarge)
     }
 }
 

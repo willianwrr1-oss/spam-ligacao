@@ -173,3 +173,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.24.0
 - Novo tema "Cyber" (Ajustes > Aparência): escuro azulado com destaque ciano.
 - Barra inferior flutuante com cantos arredondados e sombra; o Teclado fica no centro, em destaque (ordem: Recentes, Contatos, Teclado, Filtro, Ajustes).
+
+## 1.25.0
+- Filtro no visual novo: abas Início/Regras/Histórico em barra segmentada, escudo com ondas de radar animadas (quando ativo), atalhos "Nova regra" e "Histórico" e contagem de ameaças neutralizadas hoje.

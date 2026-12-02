@@ -180,3 +180,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.25.1 – corrige import da animação do radar (animateFloat)
 
 ## 1.26.0 – Recentes no novo estilo: filtros por tipo (com contagem), grupos Hoje/Ontem, cartões arredondados e botão de ligar direto na linha
+
+## 1.27.0 – Regras no novo estilo: resumo (ativas/ocorrências/total), filtros por ação, cartões com faixa colorida

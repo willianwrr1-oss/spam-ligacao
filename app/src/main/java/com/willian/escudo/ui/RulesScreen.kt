@@ -2,11 +2,14 @@ package com.willian.escudo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,23 +62,71 @@ fun RulesScreen() {
     var escolhendo by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Rule?>(null) }
     var novo by remember { mutableStateOf(false) }
+    var filtroAcao by remember { mutableStateOf<Action?>(null) }
+    var soDesativadas by remember { mutableStateOf(false) }
+    val visiveis = rules.filter { r ->
+        if (soDesativadas) !r.enabled else (filtroAcao == null || r.action == filtroAcao)
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item { ScreenHeader("Regras", "Liberar vence bloquear; bloquear vence silenciar") }
-            if (rules.isEmpty()) {
+            item {
+                val cs = MaterialTheme.colorScheme
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ResumoRegra("Ativas", rules.count { it.enabled }.toString(), cs.primary, Modifier.weight(1f))
+                    ResumoRegra("Ocorrências", rules.sumOf { it.hits }.toString(), Ambar, Modifier.weight(1f))
+                    ResumoRegra("Total", rules.size.toString(), cs.onSurfaceVariant, Modifier.weight(1f))
+                }
+            }
+            item {
+                val cs = MaterialTheme.colorScheme
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    @Composable
+                    fun Aba(texto: String, sel: Boolean, aoClicar: () -> Unit) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (sel) cs.primary else cs.surfaceContainerHigh)
+                                .clickable(onClick = aoClicar)
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                texto,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sel) cs.onPrimary else cs.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Aba("Todas (${rules.size})", filtroAcao == null && !soDesativadas) { filtroAcao = null; soDesativadas = false }
+                    Action.entries.forEach { a ->
+                        Aba("${a.titulo} (${rules.count { it.action == a }})", filtroAcao == a && !soDesativadas) {
+                            filtroAcao = a; soDesativadas = false
+                        }
+                    }
+                    Aba("Desativadas (${rules.count { !it.enabled }})", soDesativadas) { soDesativadas = true }
+                }
+            }
+            if (visiveis.isEmpty()) {
                 item {
                     Text(
-                        "Nenhuma regra ainda. Toque em \"Nova regra\" para começar.",
+                        if (rules.isEmpty()) "Nenhuma regra ainda. Toque em \"Nova regra\" para começar."
+                        else "Nenhuma regra neste filtro.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            items(rules, key = { it.id }) { r ->
+            items(visiveis, key = { it.id }) { r ->
                 CartaoRegra(
                     r,
                     aoLigar = { v -> Store.upsertRule(r.copy(enabled = v)) },
@@ -149,15 +200,48 @@ fun RulesScreen() {
 }
 
 @Composable
+private fun ResumoRegra(rotulo: String, valor: String, cor: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(cs.surfaceContainer)
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(valor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = cor)
+        Text(rotulo, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun CartaoRegra(r: Rule, aoLigar: (Boolean) -> Unit, aoAbrir: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val cor = r.action.cor(cs)
-    AppCard(onClick = aoAbrir) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(20.dp))
+            .background(cs.surfaceContainer)
+            .clickable(onClick = aoAbrir)
+    ) {
+        Box(
+            Modifier
+                .width(5.dp)
+                .fillMaxHeight()
+                .background(if (r.enabled) cor else cs.outlineVariant)
+        )
+        Row(
+            Modifier
+                .weight(1f)
+                .padding(start = 12.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 Modifier
                     .size(42.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(cor.copy(alpha = if (r.enabled) 0.16f else 0.07f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -186,14 +270,21 @@ private fun CartaoRegra(r: Rule, aoLigar: (Boolean) -> Unit, aoAbrir: () -> Unit
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(cor.copy(alpha = 0.15f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            r.action.titulo,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = cor
+                        )
+                    }
                     Text(
-                        r.action.titulo,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = cor
-                    )
-                    Text(
-                        "  ·  ${r.hits} ${if (r.hits == 1) "ocorrência" else "ocorrências"}",
+                        "  ${r.hits} ${if (r.hits == 1) "ocorrência" else "ocorrências"}",
                         style = MaterialTheme.typography.labelMedium,
                         color = cs.onSurfaceVariant
                     )

@@ -196,3 +196,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.31.2 – Visual da tela de chamada: miniaturas de Roxo/Cyber em Ajustes, Cyber mais marcante (fundo azul-petróleo e anel ciano na foto) e a simulação mostra qual visual está em uso
 
 ## 1.31.3 – Simulação de chamada agora usa o mesmo layout da tela real (avatar, textos, análise, botões de recusar/bloquear, grade de controles e teclado); só aparece o rótulo "SIMULAÇÃO" no topo
+
+## 1.31.4 – Início: o radar agora gira a volta inteira (o gradiente angular ficava parado e só aparecia em 1/4 do círculo; agora gira junto com o arco)

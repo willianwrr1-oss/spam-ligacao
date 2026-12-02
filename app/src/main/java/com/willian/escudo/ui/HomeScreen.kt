@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.border
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -406,19 +407,24 @@ private fun Hero(papel: Boolean, ligado: Boolean, bloqueadasHoje: Int, aoToque: 
                 if (ativo) {
                     drawCircle(cor.copy(alpha = (1f - onda1) * 0.45f), raio * onda1, c, style = Stroke(2.dp.toPx()))
                     drawCircle(cor.copy(alpha = (1f - onda2) * 0.45f), raio * onda2, c, style = Stroke(2.dp.toPx()))
-                    drawArc(
-                        brush = Brush.sweepGradient(
-                            0.0f to Color.Transparent,
-                            0.75f to Color.Transparent,
-                            1.0f to cor.copy(alpha = 0.28f),
-                            center = c
-                        ),
-                        startAngle = giro,
-                        sweepAngle = 90f,
-                        useCenter = true,
-                        topLeft = Offset(c.x - raio * 0.9f, c.y - raio * 0.9f),
-                        size = Size(raio * 1.8f, raio * 1.8f)
-                    )
+                    // O gradiente angular é fixo no canvas; por isso o conjunto é girado junto
+                    // (antes só o arco girava e a cor aparecia em apenas 1/4 da volta).
+                    rotate(giro, pivot = c) {
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                0.00f to Color.Transparent,
+                                0.25f to cor.copy(alpha = 0.28f),
+                                0.2501f to Color.Transparent,
+                                1.00f to Color.Transparent,
+                                center = c
+                            ),
+                            startAngle = 0f,
+                            sweepAngle = 90f,
+                            useCenter = true,
+                            topLeft = Offset(c.x - raio * 0.9f, c.y - raio * 0.9f),
+                            size = Size(raio * 1.8f, raio * 1.8f)
+                        )
+                    }
                 }
             }
             Box(

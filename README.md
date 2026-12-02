@@ -176,3 +176,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.25.0
 - Filtro no visual novo: abas Início/Regras/Histórico em barra segmentada, escudo com ondas de radar animadas (quando ativo), atalhos "Nova regra" e "Histórico" e contagem de ameaças neutralizadas hoje.
+
+## 1.25.1 – corrige import da animação do radar (animateFloat)

@@ -186,3 +186,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.28.0 – Ajustes no novo estilo (cartão de abertura, rótulos de seção, cartões mais arredondados); workflow: checkout@v5 e setup-java@v5
 
 ## 1.29.0 – Teclado: novo estilo "Moderno" (cartões arredondados com contorno suave), escolhido em Ajustes > Teclado do discador; os 4 estilos anteriores continuam
+
+## 1.30.0 – Tela de chamada: novo visual "Cyber" (fundo azul-escuro, ondas e destaques ciano, botões arredondados), escolhido em Ajustes > Tela de chamada; o roxo clássico continua como padrão

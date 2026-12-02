@@ -60,19 +60,28 @@ private val RoxoFundo = Color(0xFF2A1250)
 private val VerdeAtender = Color(0xFF3FA34D)
 private val VermelhoRecusar = Color(0xFFD93838)
 
+@Composable
+private fun chamadaCyber(): Boolean {
+    val cfg by com.willian.escudo.data.Store.settings.collectAsState()
+    return cfg.visualChamada == 1
+}
+
+private val CianoChamada = Color(0xFF00E5FF)
+
 /** Fundo roxo em degradê e cores claras, no estilo das telas de chamada do modelo. */
 @Composable
 fun FundoChamada(conteudo: @Composable () -> Unit) {
+    val cyber = chamadaCyber()
     val esquema = darkColorScheme(
-        primary = Color.White,
-        onPrimary = RoxoFundo,
+        primary = if (cyber) CianoChamada else Color.White,
+        onPrimary = if (cyber) Color(0xFF0B0E14) else RoxoFundo,
         primaryContainer = Color.White.copy(alpha = 0.2f),
         onPrimaryContainer = Color.White,
         secondary = Color.White,
         tertiary = Color(0xFFE6DCFF),
         background = Color.Transparent,
         onBackground = Color.White,
-        surface = RoxoFundo,
+        surface = if (cyber) Color(0xFF131822) else RoxoFundo,
         onSurface = Color.White,
         onSurfaceVariant = Color.White.copy(alpha = 0.78f),
         surfaceContainer = Color.White.copy(alpha = 0.13f),
@@ -92,7 +101,8 @@ fun FundoChamada(conteudo: @Composable () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .background(
-                    if (noturno) Brush.verticalGradient(listOf(Color.Black, Color.Black))
+                    if (cyber) Brush.verticalGradient(listOf(Color(0xFF0B0E14), Color(0xFF0E1A24), Color(0xFF0B0E14)))
+                    else if (noturno) Brush.verticalGradient(listOf(Color.Black, Color.Black))
                     else Brush.verticalGradient(listOf(RoxoTopo, Color(0xFF4B2A8A), RoxoFundo))
                 )
         ) {
@@ -111,6 +121,7 @@ fun AvatarChamada(foto: ImageBitmap?, ondas: Boolean, tamanho: Int = 150) {
         label = "fase"
     )
     val area = (tamanho * 1.9f).dp
+    val corOnda = if (chamadaCyber()) CianoChamada else Color.White
     Box(Modifier.size(area), contentAlignment = Alignment.Center) {
         if (ondas) {
             Canvas(Modifier.size(area)) {
@@ -120,7 +131,7 @@ fun AvatarChamada(foto: ImageBitmap?, ondas: Boolean, tamanho: Int = 150) {
                     val f = (fase + k / 3f) % 1f
                     val raio = base + (maxR - base) * f
                     drawCircle(
-                        Color.White.copy(alpha = 0.45f * (1f - f)),
+                        corOnda.copy(alpha = 0.45f * (1f - f)),
                         radius = raio,
                         style = Stroke(width = 3.dp.toPx())
                     )
@@ -149,7 +160,7 @@ fun BotaoDeslizar(aoRecusar: () -> Unit, aoAtender: () -> Unit, modifier: Modifi
             .fillMaxWidth()
             .height(72.dp)
             .clip(RoundedCornerShape(36.dp))
-            .background(Brush.horizontalGradient(listOf(VermelhoRecusar, Color(0xFF3A1B4F), VerdeAtender)))
+            .background(Brush.horizontalGradient(listOf(VermelhoRecusar, if (chamadaCyber()) Color(0xFF131822) else Color(0xFF3A1B4F), VerdeAtender)))
     ) {
         val larguraPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
         val alcaPx = with(androidx.compose.ui.platform.LocalDensity.current) { alca.toPx() }
@@ -187,12 +198,14 @@ fun BotaoDeslizar(aoRecusar: () -> Unit, aoAtender: () -> Unit, modifier: Modifi
 /** Botão redondo com contorno, como a grade de controles do modelo. */
 @Composable
 fun BotaoGrade(icone: ImageVector, rotulo: String, ativo: Boolean = false, aoClicar: () -> Unit) {
+    val cyber = chamadaCyber()
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 6.dp)) {
         Surface(
             onClick = aoClicar,
-            shape = CircleShape,
-            color = if (ativo) Color.White.copy(alpha = 0.3f) else Color.Transparent,
-            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)),
+            shape = if (cyber) RoundedCornerShape(22.dp) else CircleShape,
+            color = if (ativo) (if (cyber) CianoChamada.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.3f))
+                else if (cyber) Color.White.copy(alpha = 0.07f) else Color.Transparent,
+            border = BorderStroke(1.5.dp, if (cyber) (if (ativo) CianoChamada else Color.White.copy(alpha = 0.22f)) else Color.White.copy(alpha = 0.55f)),
             modifier = Modifier.size(64.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {

@@ -441,11 +441,12 @@ private fun BotaoRedondo(
 @Composable
 private fun BotaoControle(icone: ImageVector, rotulo: String, ativo: Boolean, aoClicar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    val cyber = com.willian.escudo.data.Store.settings.collectAsState().value.visualChamada == 1
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
                 .size(60.dp)
-                .clip(CircleShape)
+                .clip(if (cyber) RoundedCornerShape(20.dp) else CircleShape)
                 .background(if (ativo) cs.primary else cs.surfaceContainerHigh)
                 .clickable(onClick = aoClicar),
             contentAlignment = Alignment.Center

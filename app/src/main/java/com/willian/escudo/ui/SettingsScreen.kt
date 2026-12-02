@@ -263,6 +263,24 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
+        item { SectionLabel("Tela de chamada") }
+        item {
+            AppCard {
+                Text("Visual da tela de chamada", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Roxo clássico", st.visualChamada == 0, { Store.updateSettings { it.copy(visualChamada = 0) } })
+                    Chip("Cyber", st.visualChamada == 1, { Store.updateSettings { it.copy(visualChamada = 1) } })
+                }
+                Text(
+                    "Cyber: fundo azul-escuro, ondas e destaques em ciano e botões arredondados. Não muda atender, recusar nem os avisos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
+
         item { SectionLabel("Telefone") }
         item {
             AppCard {

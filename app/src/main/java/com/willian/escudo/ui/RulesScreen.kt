@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.foundation.border
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -62,6 +62,7 @@ fun RulesScreen() {
     var escolhendo by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Rule?>(null) }
     var novo by remember { mutableStateOf(false) }
+    var testando by remember { mutableStateOf(false) }
     var filtroAcao by remember { mutableStateOf<Action?>(null) }
     var soDesativadas by remember { mutableStateOf(false) }
     val visiveis = rules.filter { r ->
@@ -74,13 +75,44 @@ fun RulesScreen() {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item { ScreenHeader("Regras", "Liberar vence bloquear; bloquear vence silenciar") }
             item {
-                val cs = MaterialTheme.colorScheme
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ResumoRegra("Ativas", rules.count { it.enabled }.toString(), cs.primary, Modifier.weight(1f))
-                    ResumoRegra("Ocorrências", rules.sumOf { it.hits }.toString(), Ambar, Modifier.weight(1f))
-                    ResumoRegra("Total", rules.size.toString(), cs.onSurfaceVariant, Modifier.weight(1f))
+                val cs0 = MaterialTheme.colorScheme
+                ScreenHeader(
+                    "Motor de regras",
+                    "${rules.count { it.enabled }} ${if (rules.count { it.enabled } == 1) "filtro ativo" else "filtros ativos"} · liberar vence bloquear",
+                    actions = {
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(cs0.primary.copy(alpha = 0.14f))
+                                .border(1.dp, cs0.primary.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                                .clickable { testando = true }
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Science, contentDescription = null, tint = cs0.primary, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Testar", color = cs0.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                )
+            }
+            item {
+                val cs0 = MaterialTheme.colorScheme
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(cs0.primary)
+                        .clickable { escolhendo = true }
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = cs0.onPrimary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Criar nova regra ou máscara", color = cs0.onPrimary, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
             item {
@@ -134,15 +166,6 @@ fun RulesScreen() {
                 )
             }
         }
-
-        ExtendedFloatingActionButton(
-            onClick = { escolhendo = true },
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Nova regra") },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        )
     }
 
     if (escolhendo) {
@@ -188,6 +211,8 @@ fun RulesScreen() {
         )
     }
 
+    if (testando) TestarNumeroDialog { testando = false }
+
     editando?.let { inicial ->
         EditorRegra(
             inicial = inicial,
@@ -200,100 +225,149 @@ fun RulesScreen() {
 }
 
 @Composable
-private fun ResumoRegra(rotulo: String, valor: String, cor: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    val cs = MaterialTheme.colorScheme
-    Column(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(cs.surfaceContainer)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(valor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = cor)
-        Text(rotulo, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun CartaoRegra(r: Rule, aoLigar: (Boolean) -> Unit, aoAbrir: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val cor = r.action.cor(cs)
+    val forma = RoundedCornerShape(22.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(forma)
             .background(cs.surfaceContainer)
+            .border(1.dp, cs.outlineVariant, forma)
             .clickable(onClick = aoAbrir)
+            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier
-                .width(5.dp)
-                .fillMaxHeight()
-                .background(if (r.enabled) cor else cs.outlineVariant)
-        )
-        Row(
-            Modifier
-                .weight(1f)
-                .padding(start = 12.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(40.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(cor.copy(alpha = if (r.enabled) 0.16f else 0.07f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(cor.copy(alpha = if (r.enabled) 0.16f else 0.07f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    r.type.icone(),
-                    contentDescription = null,
-                    tint = if (r.enabled) cor else cs.outline,
-                    modifier = Modifier.size(22.dp)
-                )
+            Icon(
+                r.type.icone(),
+                contentDescription = null,
+                tint = if (r.enabled) cor else cs.outline,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                r.name,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (r.enabled) cs.onSurface else cs.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(cor.copy(alpha = if (r.enabled) 0.18f else 0.08f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        r.action.titulo.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (r.enabled) cor else cs.outline
+                    )
+                }
+                Box(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(cs.surfaceContainerHigh)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        r.resumo(),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = cs.onSurface
+                    )
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Switch(checked = r.enabled, onCheckedChange = aoLigar)
+            Text(
+                "${r.hits} ${if (r.hits == 1) "ocorrência" else "ocorrências"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Sandbox: digita um número e mostra o que as regras de hoje fariam com ele. */
+@Composable
+private fun TestarNumeroDialog(aoFechar: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    var numero by remember { mutableStateOf("") }
+    var naAgenda by remember { mutableStateOf(false) }
+    val digitos = numero.filter { it.isDigit() }
+    val d = if (digitos.length < 8) null else {
+        com.willian.escudo.engine.RuleEngine.decide(
+            com.willian.escudo.engine.CallInfo(numero, false, false, naAgenda, System.currentTimeMillis()),
+            Store.rules.value, Store.log.value, Store.settings.value
+        )
+    }
+    AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("Testar um número") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    r.name,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (r.enabled) cs.onSurface else cs.onSurfaceVariant
-                )
-                Text(
-                    r.resumo(),
+                    "Digite um número e veja o que as suas regras fariam com uma ligação dele.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = cs.onSurfaceVariant
                 )
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
+                OutlinedTextField(
+                    value = numero,
+                    onValueChange = { numero = it },
+                    label = { Text("Número com DDD") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SwitchRow(title = "Está na minha agenda", checked = naAgenda, onChange = { naAgenda = it })
+                if (d != null) {
+                    val cor = d.action.cor(cs)
+                    Column(
                         Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(cor.copy(alpha = 0.15f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cor.copy(alpha = 0.14f))
+                            .padding(12.dp)
                     ) {
                         Text(
-                            r.action.titulo,
-                            style = MaterialTheme.typography.labelMedium,
+                            when (d.action) {
+                                Action.BLOCK -> "Seria bloqueada"
+                                Action.SILENCE -> "Tocaria sem som"
+                                Action.ALLOW -> "Seria liberada"
+                            },
                             fontWeight = FontWeight.Bold,
                             color = cor
                         )
+                        Text(d.reason, style = MaterialTheme.typography.bodySmall, color = cs.onSurface)
                     }
                     Text(
-                        "  ${r.hits} ${if (r.hits == 1) "ocorrência" else "ocorrências"}",
-                        style = MaterialTheme.typography.labelMedium,
+                        "O teste usa o histórico real e não conta como ocorrência.",
+                        style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Switch(checked = r.enabled, onCheckedChange = aoLigar)
-        }
-    }
+        },
+        confirmButton = { TextButton(onClick = aoFechar) { Text("Fechar") } }
+    )
 }
 
 @Composable

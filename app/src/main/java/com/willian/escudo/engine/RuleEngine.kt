@@ -12,7 +12,9 @@ data class CallInfo(
     val hidden: Boolean,
     val verificationFailed: Boolean,
     val inContacts: Boolean,
-    val time: Long
+    val time: Long,
+    /** false quando o app não pode ler a agenda: o modo Fortaleza não vale (senão bloquearia até contatos). */
+    val agendaLegivel: Boolean = true
 )
 
 data class Decision(val action: Action, val rule: Rule?, val reason: String)
@@ -41,6 +43,10 @@ object RuleEngine {
             ?.let { return Decision(Action.BLOCK, it, it.name) }
         ativas.firstOrNull { it.action == Action.SILENCE && matches(it, p, info, history, s) }
             ?.let { return Decision(Action.SILENCE, it, it.name) }
+
+        if (s.nivelRigor >= 2 && info.agendaLegivel && !info.inContacts) {
+            return Decision(Action.BLOCK, null, "Modo Fortaleza: fora da agenda")
+        }
 
         return Decision(Action.ALLOW, null, "Nenhuma regra aplicada")
     }

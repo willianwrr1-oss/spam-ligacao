@@ -18,6 +18,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.border
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.GppBad
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.willian.escudo.data.Action
 import com.willian.escudo.data.LogEntry
@@ -88,8 +101,15 @@ private fun inicioDoDia(offsetDias: Int = 0): Long {
 }
 
 @Composable
-fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = {}) {
+fun HomeScreen(
+    tick: Int,
+    abrirHistorico: () -> Unit,
+    abrirRegras: () -> Unit = {},
+    abrirAjustes: () -> Unit = {},
+    abrirTeclado: () -> Unit = {}
+) {
     val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
     val st by Store.settings.collectAsState()
     val log by Store.log.collectAsState()
 
@@ -104,39 +124,89 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = 
         temContatos = permitido(ctx, Manifest.permission.READ_CONTACTS)
         temNotif = notificacaoOk(ctx)
     }
+    val ativarFiltro = {
+        try {
+            val rm = ctx.getSystemService(RoleManager::class.java)
+            papelLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+        } catch (e: Exception) {
+        }
+    }
 
     val hoje = inicioDoDia()
     val bloqueadasHoje = log.count { it.outcome == Action.BLOCK && it.time >= hoje }
-    val silenciadasHoje = log.count { it.outcome == Action.SILENCE && it.time >= hoje }
-    val totalBloqueadas = log.count { it.outcome == Action.BLOCK }
+    val suspeitasHoje = log.count { it.outcome == Action.SILENCE && it.time >= hoje }
+    val ativo = papel && st.masterOn
+    val modo = when (st.nivelRigor) { 1 -> "Rigoroso"; 2 -> "Fortaleza"; else -> "Equilibrado" }
+
+    val semana = (6 downTo 0).map { i ->
+        val ini = inicioDoDia(i)
+        val fim = ini + 24L * 60 * 60 * 1000
+        Triple(ini, log.count { it.outcome == Action.BLOCK && it.time >= ini && it.time < fim }, i == 0)
+    }
+    val totalSemana = log.count { it.time >= inicioDoDia(6) }
+    val interceptadasSemana = log.count { it.time >= inicioDoDia(6) && it.outcome != Action.ALLOW }
+    val eficiencia = if (totalSemana == 0) null else interceptadasSemana * 100 / totalSemana
+    val iaLigada = com.willian.escudo.data.IaConfig.ligada(ctx)
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { ScreenHeader("Chamadas PRO", "Filtro de chamadas") }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Chamadas PRO", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ativo) cs.primary else cs.outline))
+                    }
+                    Text(
+                        when {
+                            !papel -> "Filtro não ativado"
+                            st.masterOn -> "Vigilância ativa • Modo $modo"
+                            else -> "Proteção pausada"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cs.surfaceContainer)
+                        .border(1.dp, cs.outlineVariant, RoundedCornerShape(14.dp))
+                        .clickable(onClick = abrirAjustes),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Ajustes", tint = cs.onSurface)
+                }
+            }
+        }
 
         item {
             Hero(
                 papel = papel,
                 ligado = st.masterOn,
                 bloqueadasHoje = bloqueadasHoje,
-                aoMudar = { v -> Store.updateSettings { it.copy(masterOn = v) } },
-                aoAtivar = {
-                    try {
-                        val rm = ctx.getSystemService(RoleManager::class.java)
-                        papelLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
-                    } catch (e: Exception) {
-                    }
+                aoToque = {
+                    if (!papel) ativarFiltro() else Store.updateSettings { it.copy(masterOn = !it.masterOn) }
                 }
             )
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AtalhoFiltro(Icons.Filled.Science, "Simular chamada", cs.primary) {
+                    com.willian.escudo.call.Simulacao.iniciar(ctx, "11999990000", true, 0)
+                }
                 AtalhoFiltro(Icons.Filled.Add, "Nova regra", Ambar, abrirRegras)
-                AtalhoFiltro(Icons.Filled.History, "Histórico", MaterialTheme.colorScheme.primary, abrirHistorico)
+                AtalhoFiltro(Icons.Filled.Dialpad, "Discar / Verificar", cs.onSurface, abrirTeclado)
+                AtalhoFiltro(Icons.Filled.History, "Histórico", cs.primary, abrirHistorico)
             }
         }
 
@@ -149,7 +219,7 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = 
                         Text(
                             "Contatos: permite liberar quem está na sua agenda e usar a regra \"Fora da agenda\".",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = cs.onSurfaceVariant
                         )
                     }
                     if (!temNotif) {
@@ -157,7 +227,7 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = 
                         Text(
                             "Notificações: avisa quando uma chamada for bloqueada.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = cs.onSurfaceVariant
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -172,14 +242,99 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = 
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Estatistica("Bloqueadas", bloqueadasHoje, MaterialTheme.colorScheme.error, Modifier.weight(1f))
-                Estatistica("Silenciadas", silenciadasHoje, com.willian.escudo.ui.Ambar, Modifier.weight(1f))
-                Estatistica("Total", totalBloqueadas, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().height(196.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CartaoBento(Modifier.weight(1.35f).fillMaxHeight(), null) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Bloqueios (7d)",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant
+                        )
+                        Text(
+                            semana.sumOf { it.second }.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cs.primary
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val maior = (semana.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+                    val fmt = SimpleDateFormat("EEE", Locale("pt", "BR"))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        semana.forEach { (ini, n, hojeDia) ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    Modifier
+                                        .width(12.dp)
+                                        .height((6f + 78f * n / maior).dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (hojeDia) cs.primary else cs.primary.copy(alpha = 0.28f))
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    fmt.format(ini).take(3).replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (hojeDia) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (hojeDia) cs.onSurface else cs.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CartaoBento(Modifier.fillMaxWidth().weight(1f), abrirHistorico) {
+                        Text(
+                            "Eficiência",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.onSurfaceVariant
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (eficiencia == null) "—" else "$eficiencia%",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cs.primary
+                        )
+                        Text(
+                            "$suspeitasHoje ${if (suspeitasHoje == 1) "suspeita" else "suspeitas"} hoje",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = Ambar
+                        )
+                    }
+                    CartaoBento(Modifier.fillMaxWidth().weight(1f), abrirAjustes) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Psychology, contentDescription = null, tint = Ambar, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Motor IA",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (iaLigada) "Online" else "Desligado",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (iaLigada) "Heurística ativa" else "Ligue em Ajustes",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
-
-        item { GraficoSemana(log) }
 
         item {
             AppCard {
@@ -196,7 +351,7 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = 
                     Text(
                         "Nenhuma chamada filtrada ainda. As ligações recebidas aparecem aqui.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = cs.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 } else {
@@ -208,86 +363,105 @@ fun HomeScreen(tick: Int, abrirHistorico: () -> Unit, abrirRegras: () -> Unit = 
 }
 
 @Composable
-private fun Hero(papel: Boolean, ligado: Boolean, bloqueadasHoje: Int, aoMudar: (Boolean) -> Unit, aoAtivar: () -> Unit) {
+private fun CartaoBento(modifier: Modifier, aoClicar: (() -> Unit)?, conteudo: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val forma = RoundedCornerShape(22.dp)
+    var m = modifier.clip(forma).background(cs.surfaceContainer).border(1.dp, cs.outlineVariant, forma)
+    if (aoClicar != null) m = m.clickable(onClick = aoClicar)
+    Column(m.padding(14.dp), content = conteudo)
+}
+
+@Composable
+private fun Hero(papel: Boolean, ligado: Boolean, bloqueadasHoje: Int, aoToque: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val ativo = papel && ligado
-    val cor = if (ativo) Verde else cs.outline
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    val cor = when {
+        ativo -> cs.primary
+        papel -> cs.error
+        else -> cs.outline
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val anim = rememberInfiniteTransition(label = "radar")
         val onda1 by anim.animateFloat(
-            0.5f, 1f,
+            0.45f, 1f,
             infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Restart),
             label = "onda1"
         )
         val onda2 by anim.animateFloat(
-            0.5f, 1f,
+            0.45f, 1f,
             infiniteRepeatable(tween(2800, delayMillis = 1400, easing = FastOutSlowInEasing), RepeatMode.Restart),
             label = "onda2"
         )
-        Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
+        val giro by anim.animateFloat(
+            0f, 360f,
+            infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+            label = "giro"
+        )
+        Box(Modifier.size(210.dp).clickable(onClick = aoToque), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val raio = size.minDimension / 2f
                 drawCircle(cor.copy(alpha = 0.10f), raio * 0.92f, c, style = Stroke(1.dp.toPx()))
-                drawCircle(cor.copy(alpha = 0.14f), raio * 0.70f, c, style = Stroke(1.dp.toPx()))
+                drawCircle(cor.copy(alpha = 0.14f), raio * 0.68f, c, style = Stroke(1.dp.toPx()))
                 if (ativo) {
                     drawCircle(cor.copy(alpha = (1f - onda1) * 0.45f), raio * onda1, c, style = Stroke(2.dp.toPx()))
                     drawCircle(cor.copy(alpha = (1f - onda2) * 0.45f), raio * onda2, c, style = Stroke(2.dp.toPx()))
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            0.0f to Color.Transparent,
+                            0.75f to Color.Transparent,
+                            1.0f to cor.copy(alpha = 0.28f),
+                            center = c
+                        ),
+                        startAngle = giro,
+                        sweepAngle = 90f,
+                        useCenter = true,
+                        topLeft = Offset(c.x - raio * 0.9f, c.y - raio * 0.9f),
+                        size = Size(raio * 1.8f, raio * 1.8f)
+                    )
                 }
             }
             Box(
                 Modifier
-                    .size(104.dp)
+                    .size(96.dp)
                     .clip(CircleShape)
-                    .background(cs.surfaceContainerLow)
-                    .border(5.dp, cor.copy(alpha = 0.55f), CircleShape),
+                    .background(Brush.radialGradient(listOf(cor.copy(alpha = 0.25f), cs.surfaceContainerLow)))
+                    .border(2.dp, cor.copy(alpha = 0.75f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Filled.Security,
-                    contentDescription = null,
-                    tint = cor,
-                    modifier = Modifier.size(48.dp)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        if (ativo) Icons.Filled.VerifiedUser else Icons.Filled.GppBad,
+                        contentDescription = "Alternar proteção",
+                        tint = cor,
+                        modifier = Modifier.size(32.dp)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (ativo) "ATIVO" else if (papel) "PAUSADO" else "ATIVAR",
+                        color = cor,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             when {
-                !papel -> "Filtro não ativado"
-                ligado -> "Protegido"
-                else -> "Filtro desligado"
+                !papel -> "Filtro de chamadas não ativado"
+                ligado -> if (bloqueadasHoje == 1) "1 ameaça neutralizada hoje" else "$bloqueadasHoje ameaças neutralizadas hoje"
+                else -> "Nenhuma chamada está sendo filtrada"
             },
-            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = if (ativo) cs.onSurface else cs.onSurfaceVariant
+            style = MaterialTheme.typography.bodyLarge
         )
         Text(
-            when {
-                !papel -> "Defina o Chamadas PRO como app de identificação e filtro de chamadas."
-                ligado -> if (bloqueadasHoje > 0) "$bloqueadasHoje ameaças neutralizadas hoje" else "As regras estão valendo para chamadas recebidas."
-                else -> "Nenhuma chamada está sendo filtrada."
-            },
+            if (papel) "Toque no núcleo para alternar proteção" else "Toque no núcleo para ativar o filtro",
             style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
+            color = cs.onSurfaceVariant
         )
-        Spacer(Modifier.height(12.dp))
-        if (!papel) {
-            Button(onClick = aoAtivar, modifier = Modifier.fillMaxWidth()) {
-                Text("Ativar filtro de chamadas")
-            }
-        } else {
-            AppCard(Modifier.fillMaxWidth()) {
-                SwitchRow(title = "Filtro ligado", checked = ligado, onChange = aoMudar)
-            }
-        }
     }
 }
 
@@ -310,87 +484,6 @@ private fun AtalhoFiltro(
     ) {
         Icon(icone, contentDescription = null, tint = cor, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(rotulo, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun Estatistica(rotulo: String, valor: Int, cor: Color, modifier: Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(vertical = 12.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            valor.toString(),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = cor
-        )
-        Text(
-            rotulo,
-            maxLines = 1,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun GraficoSemana(log: List<LogEntry>) {
-    val cs = MaterialTheme.colorScheme
-    val dias = (6 downTo 0).map { i ->
-        val ini = inicioDoDia(i)
-        val fim = ini + 24L * 60 * 60 * 1000
-        val n = log.count { it.outcome == Action.BLOCK && it.time >= ini && it.time < fim }
-        Triple(ini, n, i)
-    }
-    val maior = (dias.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
-    val fmt = SimpleDateFormat("EEE", Locale("pt", "BR"))
-
-    AppCard {
-        Text(
-            "Últimos 7 dias",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(84.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            dias.forEach { (ini, n, i) ->
-                Column(
-                    Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom
-                ) {
-                    Text(
-                        if (n > 0) n.toString() else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant
-                    )
-                    val altura = (36f * n / maior).coerceAtLeast(4f)
-                    Box(
-                        Modifier
-                            .width(18.dp)
-                            .height(altura.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (i == 0) cs.primary else cs.primary.copy(alpha = 0.35f))
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        fmt.format(ini).take(3),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant
-                    )
-                }
-            }
-        }
+        Text(rotulo, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }

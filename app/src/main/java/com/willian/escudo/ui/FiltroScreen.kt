@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 
 /** Reúne as telas do filtro (etapa 1) numa única aba: Início, Regras e Histórico. */
 @Composable
-fun FiltroScreen(tick: Int) {
+fun FiltroScreen(tick: Int, aoAjustes: () -> Unit = {}, aoTeclado: () -> Unit = {}) {
     var sub by rememberSaveable { mutableStateOf(0) }
     BackHandler(enabled = sub != 0) { sub = 0 }
     Column(
@@ -68,7 +68,7 @@ fun FiltroScreen(tick: Int) {
         }
         Box(Modifier.weight(1f)) {
             when (sub) {
-                0 -> HomeScreen(tick, { sub = 2 }, { sub = 1 })
+                0 -> HomeScreen(tick, { sub = 2 }, { sub = 1 }, aoAjustes, aoTeclado)
                 1 -> RulesScreen()
                 else -> HistoryScreen()
             }

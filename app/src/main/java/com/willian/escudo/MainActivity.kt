@@ -151,7 +151,7 @@ private fun AppRoot(nav: Nav, tick: Int, discar: String?, consumido: () -> Unit)
                     interno = n
                     nav.ir(0)
                 }
-                3 -> FiltroScreen(tick)
+                3 -> FiltroScreen(tick, { nav.ir(4) }, { nav.ir(0) })
                 else -> SettingsScreen(tick)
             }
         }

@@ -150,7 +150,9 @@ data class AppSettings(
     /** Estilo do teclado do discador: 0 redondo, 1 linhas, 2 contorno, 3 pílulas, 4 moderno. */
     val estiloTeclado: Int = 1,
     /** Visual da tela de chamada: 0 roxo clássico, 1 Cyber. */
-    val visualChamada: Int = 0
+    val visualChamada: Int = 0,
+    /** Nível de rigor da defesa: 0 equilibrado (só regras), 1 rigoroso (+ nota alta da IA), 2 fortaleza (só contatos e exceções). */
+    val nivelRigor: Int = 0
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("masterOn", masterOn)
@@ -166,6 +168,7 @@ data class AppSettings(
         put("rotulosChips", rotulosChips)
         put("estiloTeclado", estiloTeclado)
         put("visualChamada", visualChamada)
+        put("nivelRigor", nivelRigor)
     }
 
     companion object {
@@ -182,7 +185,8 @@ data class AppSettings(
             numerosChips = o.optString("numerosChips", ""),
             rotulosChips = o.optString("rotulosChips", ""),
             estiloTeclado = o.optInt("estiloTeclado", 1),
-            visualChamada = o.optInt("visualChamada", 0)
+            visualChamada = o.optInt("visualChamada", 0),
+            nivelRigor = o.optInt("nivelRigor", 0)
         )
     }
 }

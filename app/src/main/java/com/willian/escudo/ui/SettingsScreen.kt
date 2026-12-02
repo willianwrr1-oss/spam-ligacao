@@ -142,32 +142,106 @@ fun SettingsScreen(tick: Int = 0) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item { ScreenHeader("Ajustes") }
+        item { SectionLabel("Nível de rigor da defesa") }
         item {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(cs.primary.copy(alpha = 0.12f))
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
+            AppCard {
+                Row(
                     Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(cs.primary.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cs.surfaceContainerHigh)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(Icons.Filled.Shield, contentDescription = null, tint = cs.primary, modifier = Modifier.size(26.dp))
+                    listOf("Equilibrado", "Rigoroso", "Fortaleza").forEachIndexed { idx, nome ->
+                        val sel = st.nivelRigor == idx
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(if (sel) cs.primary else Color.Transparent)
+                                .clickable { Store.updateSettings { it.copy(nivelRigor = idx) } }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                nome,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sel) cs.onPrimary else cs.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("Chamadas PRO", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Versão ${BuildConfig.VERSION_NAME} · tudo roda no seu aparelho",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant
-                    )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    when (st.nivelRigor) {
+                        0 -> "Aplica apenas as suas regras do filtro. É o comportamento de sempre."
+                        1 -> "Além das regras, silencia números fora da agenda quando a nota da IA é alta (usa o limite de \"agir sozinha\" da Inteligência)."
+                        else -> "Bloqueia tudo que não é contato salvo, exceto o que uma regra Liberar permitir. Precisa da permissão de contatos."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+
+        item { SectionLabel("Backup") }
+        item {
+            AppCard {
+                Text(
+                    "O backup é automático (veja abaixo) e guarda as regras do filtro, o histórico e todos os ajustes (tema, chips, meu número). Use Restaurar para voltar um desses arquivos, inclusive em outro aparelho.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        abrirLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+                    }) { Text("Restaurar") }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Contatos não entram: eles ficam na sua conta Google.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        }
+        item {
+            AppCard {
+                SwitchRow(
+                    title = "Backup automático diário",
+                    subtitle = "Todo dia às 0h00 grava um arquivo na pasta escolhida e guarda os 7 mais recentes. O Android pode atrasar alguns minutos; se o aparelho estiver desligado, o backup sai na primeira abertura do dia seguinte.",
+                    checked = autoAtivo,
+                    onChange = { v ->
+                        if (v && com.willian.escudo.data.AutoBackup.pasta(ctx) == null) {
+                            pastaLauncher.launch(null)
+                        } else {
+                            com.willian.escudo.data.AutoBackup.definirAtivo(ctx, v)
+                            autoAtivo = v
+                        }
+                    }
+                )
+                if (autoPasta.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Pasta: $autoPasta", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+                if (autoUltimo.isNotEmpty()) {
+                    Text("Último backup automático: $autoUltimo", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = { pastaLauncher.launch(null) }) {
+                        Text(if (autoPasta.isEmpty()) "Escolher pasta" else "Trocar pasta")
+                    }
+                    if (autoPasta.isNotEmpty()) {
+                        androidx.compose.material3.OutlinedButton(onClick = {
+                            val erro = com.willian.escudo.data.AutoBackup.executar(ctx, true)
+                            autoUltimo = com.willian.escudo.data.AutoBackup.ultimo(ctx)
+                            aviso(erro ?: "Backup feito agora")
+                        }) { Text("Fazer agora") }
+                    }
                 }
             }
         }
@@ -226,6 +300,50 @@ fun SettingsScreen(tick: Int = 0) {
                         onChange = { v -> Store.updateSettings { it.copy(dynamicColor = v) } }
                     )
                 }
+            }
+        }
+
+        item { SectionLabel("Serviços nativos do Android") }
+        item {
+            val papelFiltro = papelRetido(ctx, RoleManager.ROLE_CALL_SCREENING)
+            @Composable
+            fun Linha(titulo: String, ok: Boolean, aoClicar: () -> Unit) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !ok, onClick = aoClicar)
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background((if (ok) cs.primary else cs.error).copy(alpha = 0.16f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            if (ok) "CONCEDIDO" else "PENDENTE",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (ok) cs.primary else cs.error
+                        )
+                    }
+                }
+            }
+            AppCard {
+                Linha("Filtro de chamadas (identificação e spam)", papelFiltro) {
+                    intentPapel(ctx, RoleManager.ROLE_CALL_SCREENING)?.let { papelLauncher.launch(it) }
+                }
+                Linha("Aplicativo de telefone padrão", discador) {
+                    intentPapel(ctx, RoleManager.ROLE_DIALER)?.let { papelLauncher.launch(it) }
+                }
+                Text(
+                    "Toque em um item pendente para ativar.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant
+                )
             }
         }
 
@@ -487,72 +605,6 @@ fun SettingsScreen(tick: Int = 0) {
                 }
             }
         }
-        item { SectionLabel("Backup") }
-        item {
-            AppCard {
-                Text(
-                    "Guarda em um arquivo as regras do filtro, o histórico e todos os ajustes (tema, chips, meu número). Salve onde quiser, como no Google Drive, e restaure quando precisar, inclusive em outro aparelho.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        salvarLauncher.launch(
-                            "ChamadasPRO-backup-" +
-                                java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".json"
-                        )
-                    }) { Text("Salvar backup") }
-                    androidx.compose.material3.OutlinedButton(onClick = {
-                        abrirLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
-                    }) { Text("Restaurar") }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Contatos não entram: eles ficam na sua conta Google.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant
-                )
-            }
-        }
-        item {
-            AppCard {
-                SwitchRow(
-                    title = "Backup automático diário",
-                    subtitle = "Todo dia às 0h00 grava um arquivo na pasta escolhida e guarda os 7 mais recentes. O Android pode atrasar alguns minutos; se o aparelho estiver desligado, o backup sai na primeira abertura do dia seguinte.",
-                    checked = autoAtivo,
-                    onChange = { v ->
-                        if (v && com.willian.escudo.data.AutoBackup.pasta(ctx) == null) {
-                            pastaLauncher.launch(null)
-                        } else {
-                            com.willian.escudo.data.AutoBackup.definirAtivo(ctx, v)
-                            autoAtivo = v
-                        }
-                    }
-                )
-                if (autoPasta.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("Pasta: $autoPasta", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                }
-                if (autoUltimo.isNotEmpty()) {
-                    Text("Último backup automático: $autoUltimo", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.OutlinedButton(onClick = { pastaLauncher.launch(null) }) {
-                        Text(if (autoPasta.isEmpty()) "Escolher pasta" else "Trocar pasta")
-                    }
-                    if (autoPasta.isNotEmpty()) {
-                        androidx.compose.material3.OutlinedButton(onClick = {
-                            val erro = com.willian.escudo.data.AutoBackup.executar(ctx, true)
-                            autoUltimo = com.willian.escudo.data.AutoBackup.ultimo(ctx)
-                            aviso(erro ?: "Backup feito agora")
-                        }) { Text("Fazer agora") }
-                    }
-                }
-            }
-        }
-
         item { SectionLabel("Sobre") }
         item {
             AppCard {

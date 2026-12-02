@@ -188,3 +188,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.29.0 – Teclado: novo estilo "Moderno" (cartões arredondados com contorno suave), escolhido em Ajustes > Teclado do discador; os 4 estilos anteriores continuam
 
 ## 1.30.0 – Tela de chamada: novo visual "Cyber" (fundo azul-escuro, ondas e destaques ciano, botões arredondados), escolhido em Ajustes > Tela de chamada; o roxo clássico continua como padrão
+
+## 1.31.0 – Início, Motor de regras e Ajustes refeitos seguindo o protótipo: Início com cabeçalho e engrenagem, radar com varredura (toque liga/desliga), pílulas Simular/Nova regra/Discar, painel Bloqueios 7d + Eficiência + Motor IA; Regras com botão Criar e "Testar um número"; Ajustes com Nível de rigor (Equilibrado/Rigoroso/Fortaleza), backup no topo e status dos serviços
+
+## 1.31.1 – Regras: devolvido o ícone do tipo em cada cartão; Backup: removido o botão manual "Salvar backup" (fica o automático diário às 0h00, Fazer agora e Restaurar)

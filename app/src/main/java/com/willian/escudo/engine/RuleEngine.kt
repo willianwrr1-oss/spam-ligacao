@@ -14,7 +14,11 @@ data class CallInfo(
     val inContacts: Boolean,
     val time: Long,
     /** false quando o app não pode ler a agenda: o modo Fortaleza não vale (senão bloquearia até contatos). */
-    val agendaLegivel: Boolean = true
+    val agendaLegivel: Boolean = true,
+    /** Momento da última ligação que EU fiz para este número (0 = nunca / sem dado). */
+    val ultimaSaida: Long = 0L,
+    /** Chip que recebeu a chamada (1, 2…); 0 = desconhecido. */
+    val chip: Int = 0
 )
 
 data class Decision(val action: Action, val rule: Rule?, val reason: String)
@@ -32,10 +36,18 @@ object RuleEngine {
         s: AppSettings
     ): Decision {
         if (!s.masterOn) return Decision(Action.ALLOW, null, "Filtro desligado")
-        if (info.inContacts && s.allowContacts) return Decision(Action.ALLOW, null, "Contato da agenda")
-
         val p = PhoneUtil.parse(info.raw)
         val ativas = rules.filter { it.enabled }
+
+        if (info.inContacts && s.allowContacts) {
+            // Única exceção: regra "Por chip" marcada para valer também para contatos.
+            val chip = ativas.firstOrNull { it.type == RuleType.SIM && it.count == 1 && matches(it, p, info, history, s) }
+            if (chip != null) {
+                return if (chip.action == Action.ALLOW) Decision(Action.ALLOW, chip, "Liberada: ${chip.name}")
+                else Decision(chip.action, chip, chip.name)
+            }
+            return Decision(Action.ALLOW, null, "Contato da agenda")
+        }
 
         ativas.firstOrNull { it.action == Action.ALLOW && matches(it, p, info, history, s) }
             ?.let { return Decision(Action.ALLOW, it, "Liberada: ${it.name}") }
@@ -69,7 +81,9 @@ object RuleEngine {
         s: AppSettings
     ): Boolean {
         // Número oculto não tem dígitos: só regras que não dependem do número se aplicam.
-        if (info.hidden && r.type != RuleType.HIDDEN && r.type != RuleType.UNKNOWN && r.type != RuleType.TIME) {
+        if (info.hidden && r.type != RuleType.HIDDEN && r.type != RuleType.UNKNOWN && r.type != RuleType.TIME &&
+            r.type != RuleType.SIM
+        ) {
             return false
         }
         return when (r.type) {
@@ -140,6 +154,19 @@ object RuleEngine {
             RuleType.INTERNATIONAL -> p.international
 
             RuleType.VERIFY_FAILED -> info.verificationFailed
+
+            RuleType.CALLED_BEFORE ->
+                info.ultimaSaida > 0L && info.time - info.ultimaSaida <= r.count.coerceAtLeast(1) * 86_400_000L
+
+            RuleType.RANGE -> {
+                val q = r.value.split("|")
+                val a = q.getOrNull(0)?.filter { it.isDigit() }?.toLongOrNull()
+                val b = q.getOrNull(1)?.filter { it.isDigit() }?.toLongOrNull()
+                val n = p.national.toLongOrNull()
+                a != null && b != null && n != null && n in minOf(a, b)..maxOf(a, b)
+            }
+
+            RuleType.SIM -> info.chip != 0 && info.chip.toString() == r.value.trim()
 
             RuleType.REGEX -> try {
                 Regex(r.value).containsMatchIn(p.national)

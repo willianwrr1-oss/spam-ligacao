@@ -15,8 +15,8 @@ android {
         applicationId = "com.willian.escudo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 57
-        versionName = "1.32.0"
+        versionCode = 58
+        versionName = "1.33.0"
         buildConfigField(
             "String", "BUILD_DATE",
             "\"" + SimpleDateFormat("dd/MM/yyyy").format(Date()) + "\""

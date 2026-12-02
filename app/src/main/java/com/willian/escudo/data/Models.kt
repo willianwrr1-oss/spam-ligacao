@@ -17,6 +17,9 @@ enum class RuleType(val titulo: String, val descricao: String) {
     LINE("Tipo de linha", "Telefones fixos ou celulares"),
     INTERNATIONAL("Internacional", "Números de fora do Brasil"),
     VERIFY_FAILED("Verificação falhou", "A operadora indicou que o número pode ser falso"),
+    CALLED_BEFORE("Já liguei para o número", "Quem você ligou há pouco tempo (retorno de ligação)"),
+    RANGE("Faixa de números", "De um número até outro, como 11 4000-0000 a 11 4000-9999"),
+    SIM("Por chip", "Ligações recebidas em um chip específico (SIM 1 ou SIM 2)"),
     REGEX("Expressão regular", "Padrão avançado sobre os dígitos do número")
 }
 
@@ -73,6 +76,12 @@ data class Rule(
         RuleType.LINE -> if (value == "FIXO") "Telefones fixos" else "Celulares"
         RuleType.INTERNATIONAL -> "Números de fora do Brasil"
         RuleType.VERIFY_FAILED -> "Operadora indicou número falsificado"
+        RuleType.CALLED_BEFORE -> "Quem você ligou nos últimos $count ${if (count == 1) "dia" else "dias"}"
+        RuleType.RANGE -> {
+            val q = value.split("|")
+            if (q.size == 2) "De ${q[0]} até ${q[1]}" else value
+        }
+        RuleType.SIM -> "Ligações recebidas no Chip $value" + if (count == 1) " (inclui contatos)" else " (poupa contatos)"
         RuleType.REGEX -> value
     }
 

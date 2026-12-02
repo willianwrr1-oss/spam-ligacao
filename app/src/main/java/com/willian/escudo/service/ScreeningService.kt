@@ -52,7 +52,19 @@ class ScreeningService : CallScreeningService() {
                 val agendaLegivel = androidx.core.content.ContextCompat.checkSelfPermission(
                     applicationContext, android.Manifest.permission.READ_CONTACTS
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                val info = CallInfo(raw, hidden, falhou, agenda, agora, agendaLegivel)
+                val regrasAtivas = Store.rules.value.filter { it.enabled }
+                val saida = if (!hidden && raw != null &&
+                    regrasAtivas.any { it.type == com.willian.escudo.data.RuleType.CALLED_BEFORE }
+                ) com.willian.escudo.data.CallLogRepo.ultimaSaida(applicationContext, raw) else 0L
+                var chip = 0
+                if (regrasAtivas.any { it.type == com.willian.escudo.data.RuleType.SIM }) {
+                    val h = details.accountHandle
+                    if (h != null) {
+                        chip = com.willian.escudo.data.SimRepo.listar(applicationContext)
+                            .firstOrNull { it.chave == com.willian.escudo.data.SimRepo.chave(h) }?.slot ?: 0
+                    }
+                }
+                val info = CallInfo(raw, hidden, falhou, agenda, agora, agendaLegivel, saida, chip)
                 var d = RuleEngine.decide(info, Store.rules.value, Store.log.value, s)
                 // Modo Rigoroso: sem regra aplicada e fora da agenda, silencia se a nota da IA for alta.
                 if (s.nivelRigor == 1 && d.action == Action.ALLOW && d.rule == null && !hidden && !agenda && raw != null) {

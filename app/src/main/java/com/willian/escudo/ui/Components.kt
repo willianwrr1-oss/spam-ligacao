@@ -21,6 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallMade
+import androidx.compose.material.icons.filled.LinearScale
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
@@ -78,6 +81,9 @@ fun RuleType.icone(): ImageVector = when (this) {
     RuleType.LINE -> Icons.Filled.Phone
     RuleType.INTERNATIONAL -> Icons.Filled.Public
     RuleType.VERIFY_FAILED -> Icons.Filled.Warning
+    RuleType.CALLED_BEFORE -> Icons.Filled.CallMade
+    RuleType.RANGE -> Icons.Filled.LinearScale
+    RuleType.SIM -> Icons.Filled.SimCard
     RuleType.REGEX -> Icons.Filled.Code
 }
 

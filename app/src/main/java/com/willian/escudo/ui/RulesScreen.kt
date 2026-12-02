@@ -186,8 +186,17 @@ fun RulesScreen() {
                                         id = newId(),
                                         type = t,
                                         name = t.titulo,
-                                        value = if (t == RuleType.LINE) "FIXO" else "",
-                                        action = Action.BLOCK
+                                        value = when (t) {
+                                            RuleType.LINE -> "FIXO"
+                                            RuleType.SIM -> "1"
+                                            else -> ""
+                                        },
+                                        count = when (t) {
+                                            RuleType.CALLED_BEFORE -> 7
+                                            RuleType.SIM -> 0
+                                            else -> 3
+                                        },
+                                        action = if (t == RuleType.CALLED_BEFORE) Action.ALLOW else Action.BLOCK
                                     )
                                 }
                                 .padding(vertical = 10.dp, horizontal = 4.dp),
@@ -313,9 +322,15 @@ private fun TestarNumeroDialog(aoFechar: () -> Unit) {
     var numero by remember { mutableStateOf("") }
     var naAgenda by remember { mutableStateOf(false) }
     val digitos = numero.filter { it.isDigit() }
+    val ctxTeste = androidx.compose.ui.platform.LocalContext.current
+    val saida = remember(digitos) {
+        if (digitos.length >= 8) com.willian.escudo.data.CallLogRepo.ultimaSaida(ctxTeste, numero) else 0L
+    }
     val d = if (digitos.length < 8) null else {
         com.willian.escudo.engine.RuleEngine.decide(
-            com.willian.escudo.engine.CallInfo(numero, false, false, naAgenda, System.currentTimeMillis()),
+            com.willian.escudo.engine.CallInfo(
+                numero, false, false, naAgenda, System.currentTimeMillis(), true, saida, 0
+            ),
             Store.rules.value, Store.log.value, Store.settings.value
         )
     }
@@ -394,9 +409,12 @@ private fun EditorRegra(
     var numBase by remember(inicial.id) {
         mutableStateOf(if (inicial.type == RuleType.PREFIX && inicial.value.filter { it.isDigit() }.length >= 10) inicial.value else "")
     }
+    var faixaA by remember(inicial.id) { mutableStateOf(inicial.value.split("|").getOrElse(0) { "" }) }
+    var faixaB by remember(inicial.id) { mutableStateOf(inicial.value.split("|").getOrElse(1) { "" }) }
     var erro by remember(inicial.id) { mutableStateOf<String?>(null) }
 
     val tipo = inicial.type
+    val ctxEditor = androidx.compose.ui.platform.LocalContext.current
 
     fun validar(): String? = when (tipo) {
         RuleType.DDD ->
@@ -407,6 +425,15 @@ private fun EditorRegra(
             if (valor.filter { it.isDigit() }.length < 8) "Informe o número completo." else null
         RuleType.SAME_AS_MINE ->
             if (valor.filter { it.isDigit() }.length < 8) "Informe o seu número." else null
+        RuleType.RANGE -> {
+            val a = PhoneUtil.parse(faixaA).national
+            val b = PhoneUtil.parse(faixaB).national
+            if (a.length < 10 || b.length < 10) "Informe os dois números com DDD."
+            else if ((a.toLongOrNull() ?: 0L) > (b.toLongOrNull() ?: 0L)) "O primeiro número deve ser menor que o segundo."
+            else null
+        }
+        RuleType.SIM ->
+            if (valor.trim() != "1" && valor.trim() != "2") "Escolha o chip." else null
         RuleType.REGEX ->
             if (valor.isBlank()) "Informe a expressão."
             else try { Pattern.compile(valor); null } catch (e: Exception) { "Expressão inválida." }
@@ -522,6 +549,50 @@ private fun EditorRegra(
                         }
                         Stepper("Dígitos iniciais iguais", digitos, 5, 10) { digitos = it }
                     }
+                    RuleType.CALLED_BEFORE -> {
+                        Stepper("Considerar ligações dos últimos", qtd.coerceIn(1, 90), 1, 90, 1, { "$it dias" }) { qtd = it }
+                        Text(
+                            "Só vale para números que você chamou por este telefone; usa o registro de chamadas do aparelho.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    RuleType.RANGE -> {
+                        OutlinedTextField(
+                            value = faixaA, onValueChange = { faixaA = it; valor = "$it|$faixaB" },
+                            label = { Text("Do número (com DDD)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = faixaB, onValueChange = { faixaB = it; valor = "$faixaA|$it" },
+                            label = { Text("Até o número (com DDD)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    RuleType.SIM -> {
+                        Text("Chip", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        val chips = remember { com.willian.escudo.data.SimRepo.listar(ctxEditor) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("1", "2").forEach { n ->
+                                val det = chips.firstOrNull { it.slot.toString() == n }?.detalhe.orEmpty()
+                                Chip(if (det.isNotBlank()) "Chip $n · $det" else "Chip $n", valor.trim() == n, { valor = n })
+                            }
+                        }
+                        Text("Contatos da agenda", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip("Poupar contatos", qtd != 1, { qtd = 0 })
+                            Chip("Valer para todos", qtd == 1, { qtd = 1 })
+                        }
+                        Text(
+                            "A regra bloqueia/silencia as ligações RECEBIDAS neste chip. Não desliga o chip nem impede chamadas feitas por você.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     RuleType.TIME -> {
                         Stepper("Começa às", inicio / 60, 0, 23, 1, { horaTexto(it * 60) }) { inicio = it * 60 }
                         Stepper("Termina às", fim / 60, 0, 23, 1, { horaTexto(it * 60) }) { fim = it * 60 }
@@ -569,7 +640,7 @@ private fun EditorRegra(
                             name = nome.ifBlank { tipo.titulo },
                             value = valor.trim(),
                             digits = digitos,
-                            count = qtd,
+                            count = if (tipo == RuleType.SIM) (if (qtd == 1) 1 else 0) else qtd,
                             minutes = minutos,
                             start = inicio,
                             end = fim,

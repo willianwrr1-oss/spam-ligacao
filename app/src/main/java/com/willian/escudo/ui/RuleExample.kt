@@ -175,6 +175,31 @@ fun exemploRegra(d: DadosRegra): String {
             "✓ Aparece ${fone("1140041234")}, mas a operadora avisa que a identificação pode ser falsa: $ef.\n" +
                 "✗ Ligações com verificação normal não são afetadas.\n" +
                 "Depende de a operadora enviar esse aviso (nem todas enviam)."
+        RuleType.CALLED_BEFORE -> {
+            val dias = d.qtd.coerceIn(1, 90)
+            "✓ Você ligou para ${fone(BASE)} há ${(dias / 2).coerceAtLeast(1)} dia(s) e ele retorna: $ef.\n" +
+                "✗ Um número que você nunca chamou não é afetado.\n" +
+                "✗ Passados $dias dias da sua ligação, a regra deixa de valer para ele."
+        }
+        RuleType.RANGE -> {
+            val q = d.valor.split("|")
+            val a = PhoneUtil.parse(q.getOrElse(0) { "" }).national
+            val b = PhoneUtil.parse(q.getOrElse(1) { "" }).national
+            val na = a.toLongOrNull()
+            val nb = b.toLongOrNull()
+            if (a.length < 10 || b.length < 10 || na == null || nb == null || na > nb) return usa("")
+            val meio = ((na + nb) / 2).toString()
+            val fora = (nb + 1).toString()
+            "✓ ${fone(meio)}, dentro da faixa, $ef.\n✗ ${fone(fora)}, logo depois do fim da faixa, não é afetada."
+        }
+        RuleType.SIM -> {
+            val n = d.valor.trim()
+            val outro = if (n == "1") "2" else "1"
+            "✓ Ligação recebida no Chip $n (de qualquer número desconhecido) $ef.\n" +
+                "✗ Ligação recebida no Chip $outro não é afetada.\n" +
+                (if (d.qtd == 1) "✓ Contatos da agenda também são afetados neste chip."
+                else "✗ Contatos da agenda continuam passando.")
+        }
         RuleType.REGEX -> {
             val er = try { Regex(d.valor) } catch (e: Exception) { null }
             if (d.valor.isBlank() || er == null) return usa("")

@@ -35,6 +35,40 @@ object CallLogRepo {
         return recentes(ctx, limite).filter { PhoneUtil.parse(it.numero).national == alvo }
     }
 
+    /** Data da última chamada que EU fiz para o número (0 se não houver ou sem permissão). */
+    fun ultimaSaida(ctx: Context, numero: String): Long {
+        val alvo = PhoneUtil.parse(numero).national
+        if (alvo.length < 8) return 0L
+        return try {
+            val extras = Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${CallLog.Calls.TYPE} = ?")
+                putStringArray(
+                    ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                    arrayOf(CallLog.Calls.OUTGOING_TYPE.toString())
+                )
+                putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${CallLog.Calls.DATE} DESC")
+                putInt(ContentResolver.QUERY_ARG_LIMIT, 600)
+            }
+            var achada = 0L
+            ctx.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE),
+                extras,
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (PhoneUtil.parse(c.getString(0) ?: "").national == alvo) {
+                        achada = c.getLong(1)
+                        break
+                    }
+                }
+            }
+            achada
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
     fun recentes(ctx: Context, limite: Int = 200): List<Registro> {
         val saida = ArrayList<Registro>()
         try {

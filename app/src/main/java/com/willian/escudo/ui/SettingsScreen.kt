@@ -386,12 +386,61 @@ fun SettingsScreen(tick: Int = 0) {
             AppCard {
                 Text("Visual da tela de chamada", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("Roxo clássico", st.visualChamada == 0, { Store.updateSettings { it.copy(visualChamada = 0) } })
-                    Chip("Cyber", st.visualChamada == 1, { Store.updateSettings { it.copy(visualChamada = 1) } })
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(0 to "Roxo clássico", 1 to "Cyber").forEach { (idx, nome) ->
+                        val sel = st.visualChamada == idx
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(if (sel) 2.dp else 1.dp, if (sel) cs.primary else cs.outlineVariant, RoundedCornerShape(16.dp))
+                                .clickable { Store.updateSettings { it.copy(visualChamada = idx) } }
+                                .padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            val fundo = if (idx == 1) listOf(Color(0xFF0B3340), Color(0xFF0B0E14))
+                                else listOf(Color(0xFF7D63C6), Color(0xFF2A1250))
+                            val destaque = if (idx == 1) Color(0xFF00E5FF) else Color.White
+                            val forma = if (idx == 1) RoundedCornerShape(9.dp) else CircleShape
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(96.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(fundo)),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White)
+                                        .border(if (idx == 1) 2.dp else 0.dp, destaque, CircleShape)
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    repeat(3) {
+                                        Box(
+                                            Modifier
+                                                .size(18.dp)
+                                                .clip(forma)
+                                                .border(1.dp, destaque.copy(alpha = 0.7f), forma)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                nome,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                color = if (sel) cs.primary else cs.onSurface
+                            )
+                        }
+                    }
                 }
                 Text(
-                    "Cyber: fundo azul-escuro, ondas e destaques em ciano e botões arredondados. Não muda atender, recusar nem os avisos.",
+                    "Cyber: fundo azul-petróleo, anel e ondas em ciano e botões quadrados arredondados. O roxo clássico fica preto no modo escuro. Vale na próxima chamada ou simulação; não muda atender, recusar nem os avisos.",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp)

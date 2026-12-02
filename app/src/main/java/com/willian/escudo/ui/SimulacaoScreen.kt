@@ -107,7 +107,7 @@ private fun SimulacaoConteudo(numero: String, comecaAtendida: Boolean, aoFechar:
     ) {
         Spacer(Modifier.height(8.dp))
         Text(
-            "SIMULAÇÃO — não é uma ligação de verdade",
+            "SIMULAÇÃO — não é uma ligação de verdade · visual ${if (chamadaCyber()) "Cyber" else "Roxo"}",
             style = MaterialTheme.typography.labelMedium,
             color = cs.tertiary,
             fontWeight = FontWeight.Bold

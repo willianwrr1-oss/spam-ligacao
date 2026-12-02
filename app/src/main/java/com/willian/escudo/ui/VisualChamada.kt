@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -61,7 +62,7 @@ private val VerdeAtender = Color(0xFF3FA34D)
 private val VermelhoRecusar = Color(0xFFD93838)
 
 @Composable
-private fun chamadaCyber(): Boolean {
+fun chamadaCyber(): Boolean {
     val cfg by com.willian.escudo.data.Store.settings.collectAsState()
     return cfg.visualChamada == 1
 }
@@ -101,7 +102,7 @@ fun FundoChamada(conteudo: @Composable () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .background(
-                    if (cyber) Brush.verticalGradient(listOf(Color(0xFF0B0E14), Color(0xFF0E1A24), Color(0xFF0B0E14)))
+                    if (cyber) Brush.verticalGradient(listOf(Color(0xFF0B3340), Color(0xFF0B1A24), Color(0xFF0B0E14)))
                     else if (noturno) Brush.verticalGradient(listOf(Color.Black, Color.Black))
                     else Brush.verticalGradient(listOf(RoxoTopo, Color(0xFF4B2A8A), RoxoFundo))
                 )
@@ -139,7 +140,11 @@ fun AvatarChamada(foto: ImageBitmap?, ondas: Boolean, tamanho: Int = 150) {
             }
         }
         Box(
-            Modifier.size(tamanho.dp).clip(CircleShape).background(Color.White),
+            Modifier
+                .size(tamanho.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .then(if (chamadaCyber()) Modifier.border(4.dp, CianoChamada, CircleShape) else Modifier),
             contentAlignment = Alignment.Center
         ) {
             if (foto != null) {

@@ -192,3 +192,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.31.0 – Início, Motor de regras e Ajustes refeitos seguindo o protótipo: Início com cabeçalho e engrenagem, radar com varredura (toque liga/desliga), pílulas Simular/Nova regra/Discar, painel Bloqueios 7d + Eficiência + Motor IA; Regras com botão Criar e "Testar um número"; Ajustes com Nível de rigor (Equilibrado/Rigoroso/Fortaleza), backup no topo e status dos serviços
 
 ## 1.31.1 – Regras: devolvido o ícone do tipo em cada cartão; Backup: removido o botão manual "Salvar backup" (fica o automático diário às 0h00, Fazer agora e Restaurar)
+
+## 1.31.2 – Visual da tela de chamada: miniaturas de Roxo/Cyber em Ajustes, Cyber mais marcante (fundo azul-petróleo e anel ciano na foto) e a simulação mostra qual visual está em uso

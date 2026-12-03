@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.foundation.border
 import androidx.compose.material3.AlertDialog
@@ -65,6 +67,7 @@ fun RulesScreen() {
     var testando by remember { mutableStateOf(false) }
     var filtroAcao by remember { mutableStateOf<Action?>(null) }
     var soDesativadas by remember { mutableStateOf(false) }
+    var abertos by remember { mutableStateOf(setOf<RuleType>()) }
     val visiveis = rules.filter { r ->
         if (soDesativadas) !r.enabled else (filtroAcao == null || r.action == filtroAcao)
     }
@@ -158,12 +161,36 @@ fun RulesScreen() {
                     )
                 }
             }
-            items(visiveis, key = { it.id }) { r ->
-                CartaoRegra(
-                    r,
-                    aoLigar = { v -> Store.upsertRule(r.copy(enabled = v)) },
-                    aoAbrir = { novo = false; editando = r }
-                )
+            // Tipos com mais de uma regra ficam agrupados (recolhidos) para não encher a tela de linhas.
+            visiveis.groupBy { it.type }.forEach { (tipo, doTipo) ->
+                if (doTipo.size == 1) {
+                    val r = doTipo[0]
+                    item(key = r.id) {
+                        CartaoRegra(
+                            r,
+                            aoLigar = { v -> Store.upsertRule(r.copy(enabled = v)) },
+                            aoAbrir = { novo = false; editando = r }
+                        )
+                    }
+                } else {
+                    val aberto = tipo in abertos
+                    item(key = "grupo_${tipo.name}") {
+                        CabecalhoGrupo(tipo, doTipo, aberto) {
+                            abertos = if (aberto) abertos - tipo else abertos + tipo
+                        }
+                    }
+                    if (aberto) {
+                        items(doTipo, key = { it.id }) { r ->
+                            Box(Modifier.padding(start = 14.dp)) {
+                                CartaoRegra(
+                                    r,
+                                    aoLigar = { v -> Store.upsertRule(r.copy(enabled = v)) },
+                                    aoAbrir = { novo = false; editando = r }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -229,6 +256,48 @@ fun RulesScreen() {
             aoSalvar = { Store.upsertRule(it); editando = null },
             aoExcluir = { Store.deleteRule(inicial.id); editando = null },
             aoFechar = { editando = null }
+        )
+    }
+}
+
+@Composable
+private fun CabecalhoGrupo(tipo: RuleType, regras: List<Rule>, aberto: Boolean, aoToque: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val forma = RoundedCornerShape(22.dp)
+    val ativas = regras.count { it.enabled }
+    val ocorrencias = regras.sumOf { it.hits }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(cs.surfaceContainer)
+            .border(1.dp, if (aberto) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant, forma)
+            .clickable(onClick = aoToque)
+            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(cs.primary.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(tipo.icone(), contentDescription = null, tint = cs.primary, modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tipo.titulo, fontWeight = FontWeight.Bold, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${regras.size} regras · $ativas ${if (ativas == 1) "ativa" else "ativas"} · $ocorrencias ${if (ocorrencias == 1) "ocorrência" else "ocorrências"}",
+                style = MaterialTheme.typography.labelMedium,
+                color = cs.onSurfaceVariant
+            )
+        }
+        Icon(
+            if (aberto) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+            contentDescription = if (aberto) "Recolher" else "Expandir",
+            tint = cs.onSurfaceVariant
         )
     }
 }

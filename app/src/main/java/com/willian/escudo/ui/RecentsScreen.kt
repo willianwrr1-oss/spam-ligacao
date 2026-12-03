@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.willian.escudo.data.Action
 import com.willian.escudo.data.CallLogRepo
 import com.willian.escudo.data.ContactsRepo
+import com.willian.escudo.data.NomesCache
 import com.willian.escudo.data.SimRepo
 import com.willian.escudo.data.Rule
 import com.willian.escudo.data.Store
@@ -138,22 +139,39 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     var lista by remember { mutableStateOf<List<CallLogRepo.Registro>>(emptyList()) }
     LaunchedEffect(tick, tem) {
         if (!tem) return@LaunchedEffect
-        // 1) mostra o registro na hora; 2) depois completa os nomes que faltam, sem travar a tela.
+        // 1) o registro aparece na hora, já com os nomes que o aparelho guardou da última vez;
+        // 2) depois a agenda é conferida em segundo plano e os nomes vão entrando na lista.
         val base = withContext(Dispatchers.IO) { CallLogRepo.recentes(ctx) }
-        lista = base
-        val faltam = base.any { it.nome == null && it.numero.isNotBlank() }
-        if (faltam) {
-            val completa = withContext(Dispatchers.IO) {
-                base.map { reg ->
-                    if (reg.nome != null || reg.numero.isBlank()) {
-                        reg
-                    } else {
-                        val n = nomeDaAgendaComCache(ctx, reg.numero)
-                        if (n != null) reg.copy(nome = n) else reg
-                    }
+        var atual = withContext(Dispatchers.IO) {
+            base.map { reg ->
+                if (reg.nome != null || reg.numero.isBlank()) reg
+                else NomesCache.guardado(ctx, reg.numero)?.let { reg.copy(nome = it) } ?: reg
+            }
+        }
+        lista = atual
+        val indices = base.indices.filter { base[it].nome == null && base[it].numero.isNotBlank() }
+        var i = 0
+        while (i < indices.size) {
+            val fim = minOf(i + 25, indices.size)
+            val parte = indices.subList(i, fim)
+            val achados = withContext(Dispatchers.IO) {
+                val r = parte.map { k -> k to NomesCache.consultar(ctx, base[k].numero) }
+                NomesCache.gravar(ctx)
+                r
+            }
+            val novo = atual.toMutableList()
+            var mudou = false
+            for ((k, n) in achados) {
+                if (n != atual[k].nome) {
+                    novo[k] = base[k].copy(nome = n)
+                    mudou = true
                 }
             }
-            lista = completa
+            if (mudou) {
+                atual = novo
+                lista = atual
+            }
+            i = fim
         }
     }
     val chips = remember(tick, tem) { SimRepo.listar(ctx) }
@@ -573,17 +591,3 @@ private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorr
     }
 }
 
-private val cacheNomes = HashMap<String, Pair<String?, Long>>()
-
-/** Busca o nome na agenda guardando o resultado por 2 minutos (evita refazer dezenas de consultas a cada abertura). */
-private fun nomeDaAgendaComCache(ctx: android.content.Context, numero: String): String? {
-    val chave = PhoneUtil.parse(numero).national.ifEmpty { numero }
-    val agora = System.currentTimeMillis()
-    synchronized(cacheNomes) {
-        val c = cacheNomes[chave]
-        if (c != null && agora - c.second < 120_000L) return c.first
-    }
-    val n = ContactsRepo.nomePara(ctx, numero)
-    synchronized(cacheNomes) { cacheNomes[chave] = n to agora }
-    return n
-}

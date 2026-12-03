@@ -210,3 +210,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.33.3 – Recentes: nomes da agenda guardados no aparelho (NomesCache). A lista abre na hora já com os nomes da última vez e a agenda é conferida em segundo plano, atualizando de 25 em 25 linhas
 
 ## 1.34.0 – Regras: tipos com mais de uma regra aparecem agrupados num cartão recolhível (nome do tipo, quantas regras, quantas ativas e ocorrências); tocar abre/fecha. Tipos com uma só regra continuam como cartão normal
+
+## 1.34.1 – Notificação de chamada sem banner quando o celular está em uso: usa um canal discreto (importância baixa), só visível ao puxar a cortina; com a tela bloqueada ou apagada continua o canal alto com tela cheia. A tela de chamada em si não mudou

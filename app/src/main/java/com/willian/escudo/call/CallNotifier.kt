@@ -16,6 +16,7 @@ import com.willian.escudo.engine.PhoneUtil
 
 object CallNotifier {
     private const val CANAL = "chamadas"
+    private const val CANAL_DISCRETO = "chamadas_discreta"
     private const val ID = 4242
 
     const val A_ATENDER = "com.willian.escudo.ATENDER"
@@ -39,11 +40,24 @@ object CallNotifier {
                 return
             }
             nm.createNotificationChannel(
-                NotificationChannel(CANAL, "Chamadas", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(CANAL, "Chamadas (tela cheia)", NotificationManager.IMPORTANCE_HIGH).apply {
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                     setSound(null, null)
                 }
             )
+            // Canal sem banner: a notificação só aparece ao puxar a cortina de notificações.
+            nm.createNotificationChannel(
+                NotificationChannel(CANAL_DISCRETO, "Chamadas (discreta)", NotificationManager.IMPORTANCE_LOW).apply {
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+            )
+            // Com a tela bloqueada ou apagada, a tela cheia sai da notificação (canal alto).
+            // Com o celular em uso, a própria CallService abre a tela de chamada e o banner fica oculto.
+            val km = ctx.getSystemService(android.app.KeyguardManager::class.java)
+            val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+            val emUso = !(km?.isKeyguardLocked ?: false) && (pm?.isInteractive ?: true)
             val numero = CallManager.numero(c)
             val oculto = numero.isNullOrBlank()
             val nome = ContactsRepo.nomePara(ctx, numero) ?: PhoneUtil.pretty(numero, oculto)
@@ -54,7 +68,8 @@ object CallNotifier {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val estado = CallManager.estado(c)
-            val b = NotificationCompat.Builder(ctx, CANAL)
+            val tocando = estado == Call.STATE_RINGING
+            val b = NotificationCompat.Builder(ctx, if (tocando && !emUso) CANAL else CANAL_DISCRETO)
                 .setSmallIcon(R.drawable.ic_stat_shield)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -75,7 +90,7 @@ object CallNotifier {
                     )
                 )
                     .setFullScreenIntent(tela, true)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setPriority(if (emUso) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             } else {
                 b.setContentTitle(nome)
                     .setContentText(if (estado == Call.STATE_HOLDING) "Em espera" else "Em chamada")

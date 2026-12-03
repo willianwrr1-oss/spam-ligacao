@@ -137,20 +137,23 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     }
     var lista by remember { mutableStateOf<List<CallLogRepo.Registro>>(emptyList()) }
     LaunchedEffect(tick, tem) {
-        if (tem) lista = withContext(Dispatchers.IO) {
-            // O nome gravado no registro de chamadas pode faltar (contato salvo depois, ou salvo com 0/operadora);
-            // aí procuramos na agenda de verdade.
-            val cache = HashMap<String, String?>()
-            CallLogRepo.recentes(ctx).map { reg ->
-                if (reg.nome != null || reg.numero.isBlank()) {
-                    reg
-                } else {
-                    val k = PhoneUtil.parse(reg.numero).national.ifEmpty { reg.numero }
-                    if (!cache.containsKey(k)) cache[k] = ContactsRepo.nomePara(ctx, reg.numero)
-                    val n = cache[k]
-                    if (n != null) reg.copy(nome = n) else reg
+        if (!tem) return@LaunchedEffect
+        // 1) mostra o registro na hora; 2) depois completa os nomes que faltam, sem travar a tela.
+        val base = withContext(Dispatchers.IO) { CallLogRepo.recentes(ctx) }
+        lista = base
+        val faltam = base.any { it.nome == null && it.numero.isNotBlank() }
+        if (faltam) {
+            val completa = withContext(Dispatchers.IO) {
+                base.map { reg ->
+                    if (reg.nome != null || reg.numero.isBlank()) {
+                        reg
+                    } else {
+                        val n = nomeDaAgendaComCache(ctx, reg.numero)
+                        if (n != null) reg.copy(nome = n) else reg
+                    }
                 }
             }
+            lista = completa
         }
     }
     val chips = remember(tick, tem) { SimRepo.listar(ctx) }
@@ -568,4 +571,19 @@ private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorr
             )
         }
     }
+}
+
+private val cacheNomes = HashMap<String, Pair<String?, Long>>()
+
+/** Busca o nome na agenda guardando o resultado por 2 minutos (evita refazer dezenas de consultas a cada abertura). */
+private fun nomeDaAgendaComCache(ctx: android.content.Context, numero: String): String? {
+    val chave = PhoneUtil.parse(numero).national.ifEmpty { numero }
+    val agora = System.currentTimeMillis()
+    synchronized(cacheNomes) {
+        val c = cacheNomes[chave]
+        if (c != null && agora - c.second < 120_000L) return c.first
+    }
+    val n = ContactsRepo.nomePara(ctx, numero)
+    synchronized(cacheNomes) { cacheNomes[chave] = n to agora }
+    return n
 }

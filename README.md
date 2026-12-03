@@ -202,3 +202,5 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.32.0 – Ajustes: botão "Organizar" no topo; cada bloco ganha setas ▲▼ para mudar de posição, com "Restaurar ordem padrão". A ordem fica salva (entra no backup) e "Sobre" permanece no fim
 
 ## 1.33.0 – Três tipos novos de regra: "Já liguei para o número" (libera retorno de quem você ligou nos últimos N dias, via registro de chamadas), "Faixa de números" (de um número até outro) e "Por chip" (bloqueia/silencia ligações recebidas no chip 1 ou 2, com opção de valer também para contatos). Todos entram no exemplo prático, no Testar e no backup
+
+## 1.33.1 – Recentes: segurar o número no resumo da chamada copia o número (só dígitos, com aviso). Nome do contato: quando o registro de chamadas não traz o nome, o app procura na agenda (inclusive contatos salvos com 0 na frente, ex.: 035999462921); a mesma busca vale para o filtro saber se o número é da agenda

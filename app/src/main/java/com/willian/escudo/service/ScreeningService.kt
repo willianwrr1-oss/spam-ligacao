@@ -130,15 +130,7 @@ class ScreeningService : CallScreeningService() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
             != PackageManager.PERMISSION_GRANTED
         ) return false
-        return try {
-            val uri = Uri.withAppendedPath(
-                ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(raw)
-            )
-            contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup._ID), null, null, null)
-                ?.use { it.count > 0 } ?: false
-        } catch (e: Exception) {
-            false
-        }
+        return com.willian.escudo.data.ContactsRepo.nomePara(this, raw) != null
     }
 
     private fun notificarBloqueio(numero: String, motivo: String) {

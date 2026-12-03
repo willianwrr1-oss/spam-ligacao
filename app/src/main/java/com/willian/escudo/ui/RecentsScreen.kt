@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.willian.escudo.ui
 
 import android.Manifest
@@ -6,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.IconButton
@@ -66,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.willian.escudo.data.Action
 import com.willian.escudo.data.CallLogRepo
+import com.willian.escudo.data.ContactsRepo
 import com.willian.escudo.data.SimRepo
 import com.willian.escudo.data.Rule
 import com.willian.escudo.data.Store
@@ -133,7 +137,21 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
     }
     var lista by remember { mutableStateOf<List<CallLogRepo.Registro>>(emptyList()) }
     LaunchedEffect(tick, tem) {
-        if (tem) lista = withContext(Dispatchers.IO) { CallLogRepo.recentes(ctx) }
+        if (tem) lista = withContext(Dispatchers.IO) {
+            // O nome gravado no registro de chamadas pode faltar (contato salvo depois, ou salvo com 0/operadora);
+            // aí procuramos na agenda de verdade.
+            val cache = HashMap<String, String?>()
+            CallLogRepo.recentes(ctx).map { reg ->
+                if (reg.nome != null || reg.numero.isBlank()) {
+                    reg
+                } else {
+                    val k = PhoneUtil.parse(reg.numero).national.ifEmpty { reg.numero }
+                    if (!cache.containsKey(k)) cache[k] = ContactsRepo.nomePara(ctx, reg.numero)
+                    val n = cache[k]
+                    if (n != null) reg.copy(nome = n) else reg
+                }
+            }
+        }
     }
     val chips = remember(tick, tem) { SimRepo.listar(ctx) }
     var alvo by remember { mutableStateOf<CallLogRepo.Registro?>(null) }
@@ -348,12 +366,28 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
             onDismissRequest = { alvo = null },
             title = {
                 Column {
-                    Text(r.nome ?: PhoneUtil.pretty(r.numero, oculto), fontWeight = FontWeight.Bold)
+                    val copiarNumero = {
+                        if (!oculto) {
+                            val txt = p.national.ifEmpty { r.numero }
+                            try {
+                                ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                    .setPrimaryClip(android.content.ClipData.newPlainText("número", txt))
+                                android.widget.Toast.makeText(ctx, "Número copiado: $txt", android.widget.Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                            }
+                        }
+                    }
+                    Text(
+                        r.nome ?: PhoneUtil.pretty(r.numero, oculto),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = copiarNumero)
+                    )
                     if (r.nome != null && !oculto) {
                         Text(
                             PhoneUtil.pretty(r.numero, false),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = cs.onSurfaceVariant
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = copiarNumero)
                         )
                     }
                 }

@@ -177,13 +177,21 @@ object ContactsRepo {
     /** Nome do contato para um número, ou null se não estiver na agenda. */
     fun nomePara(ctx: Context, numero: String?): String? {
         if (numero.isNullOrBlank()) return null
-        return try {
-            val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(numero))
-            ctx.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null }
-        } catch (e: Exception) {
-            null
+        // Tenta o número como veio e, se não achar, a forma nacional e com 0 na frente
+        // (contatos salvos como 035999462921, com o 0 da operadora).
+        val nac = com.willian.escudo.engine.PhoneUtil.parse(numero).national
+        val variantes = listOf(numero, nac, if (nac.isNotEmpty()) "0$nac" else "").filter { it.isNotBlank() }.distinct()
+        for (v in variantes) {
+            val n = try {
+                val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(v))
+                ctx.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            } catch (e: Exception) {
+                null
+            }
+            if (n != null) return n
         }
+        return null
     }
 
     /** Até 3 sugestões (nome, número) para o que foi digitado no teclado. */

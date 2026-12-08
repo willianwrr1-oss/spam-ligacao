@@ -27,8 +27,14 @@ class CallService : InCallService() {
         }
         CallManager.adicionar(call)
 
-        // Abre a tela de chamada direto (inclusive chamada recebida). A notificação com tela cheia
-        // cobre o caso de o Android bloquear a abertura direta.
+        // Chamada RECEBIDA com o celular em uso (desbloqueado, tela ligada): não toma a tela (o usuário pode
+        // estar em outra ligação, como no WhatsApp); aparece o banner da notificação com Atender/Recusar e
+        // tocar nele abre a tela cheia. Com a tela bloqueada/apagada, e em chamadas feitas por nós, abre direto.
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        val emUso = !(km?.isKeyguardLocked ?: false) && (pm?.isInteractive ?: true)
+        val recebida = call.state == Call.STATE_RINGING
+        if (recebida && emUso) return
         try {
             startActivity(
                 Intent(this, InCallActivity::class.java)

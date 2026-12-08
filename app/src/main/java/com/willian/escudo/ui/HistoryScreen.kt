@@ -110,7 +110,19 @@ fun HistoryScreen() {
         }
         AlertDialog(
             onDismissRequest = { alvo = null },
-            title = { Text(PhoneUtil.pretty(e.number, e.hidden)) },
+            title = {
+                val nomeAgenda = if (e.hidden) null else com.willian.escudo.data.NomesCache.guardado(ctx, e.number)
+                Column {
+                    Text(nomeAgenda ?: PhoneUtil.pretty(e.number, e.hidden))
+                    if (nomeAgenda != null) {
+                        Text(
+                            PhoneUtil.pretty(e.number, false),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
             text = {
                 Column {
                     Text(

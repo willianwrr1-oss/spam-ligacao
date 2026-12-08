@@ -212,3 +212,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.34.0 – Regras: tipos com mais de uma regra aparecem agrupados num cartão recolhível (nome do tipo, quantas regras, quantas ativas e ocorrências); tocar abre/fecha. Tipos com uma só regra continuam como cartão normal
 
 ## 1.34.1 – Notificação de chamada sem banner quando o celular está em uso: usa um canal discreto (importância baixa), só visível ao puxar a cortina; com a tela bloqueada ou apagada continua o canal alto com tela cheia. A tela de chamada em si não mudou
+
+## 1.34.2 – Chamada recebida: com o celular em uso (desbloqueado e tela ligada) aparece só o banner da notificação com Atender/Recusar (não toma a tela, útil durante outra ligação como a do WhatsApp); tocar no banner abre a tela cheia. Com a tela bloqueada ou apagada abre a tela cheia. Ligações feitas pelo app continuam abrindo a tela de chamada direto. Chamada em andamento fica só na cortina
+
+## 1.34.3 – Filtro > Histórico e Atividade recente (Início) mostram o nome do contato da agenda (com o número ao lado do motivo); a busca usa o NomesCache e roda em segundo plano. O resumo ao tocar numa chamada do histórico também mostra o nome

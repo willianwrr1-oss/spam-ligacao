@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -259,6 +260,19 @@ fun fmtTime(t: Long): String {
 fun LogItem(e: LogEntry, onClick: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val c = e.outcome.cor(cs)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Nome da agenda: aparece na hora se já estiver guardado; senão a agenda é consultada em segundo plano.
+    val nome by androidx.compose.runtime.produceState<String?>(
+        if (e.hidden) null else com.willian.escudo.data.NomesCache.guardado(ctx, e.number), e.number, e.hidden
+    ) {
+        if (!e.hidden) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val n = com.willian.escudo.data.NomesCache.consultar(ctx, e.number)
+                if (n != null) com.willian.escudo.data.NomesCache.gravar(ctx)
+                n
+            }
+        }
+    }
     var m = Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(14.dp))
@@ -279,13 +293,14 @@ fun LogItem(e: LogEntry, onClick: (() -> Unit)? = null) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                PhoneUtil.pretty(e.number, e.hidden),
+                nome ?: PhoneUtil.pretty(e.number, e.hidden),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                e.reason,
+                if (nome != null) "${PhoneUtil.pretty(e.number, false)} · ${e.reason}" else e.reason,
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
                 maxLines = 1,

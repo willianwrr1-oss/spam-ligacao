@@ -662,6 +662,22 @@ private fun EditorRegra(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    RuleType.UNKNOWN -> {
+                        Text("Valer para qual chip?", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        val chipsU = remember { com.willian.escudo.data.SimRepo.listar(ctxEditor) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip("Ambos", valor.isBlank(), { valor = "" })
+                            listOf("1", "2").forEach { n ->
+                                val det = chipsU.firstOrNull { it.slot.toString() == n }?.detalhe.orEmpty()
+                                Chip(if (det.isNotBlank()) "Chip $n · $det" else "Chip $n", valor.trim() == n, { valor = n })
+                            }
+                        }
+                        Text(
+                            "Com um chip escolhido, só as ligações recebidas nele são afetadas; no outro chip, números fora da agenda continuam chegando normalmente.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     RuleType.TIME -> {
                         Stepper("Começa às", inicio / 60, 0, 23, 1, { horaTexto(it * 60) }) { inicio = it * 60 }
                         Stepper("Termina às", fim / 60, 0, 23, 1, { horaTexto(it * 60) }) { fim = it * 60 }

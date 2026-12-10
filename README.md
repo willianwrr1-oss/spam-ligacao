@@ -216,3 +216,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.34.2 – Chamada recebida: com o celular em uso (desbloqueado e tela ligada) aparece só o banner da notificação com Atender/Recusar (não toma a tela, útil durante outra ligação como a do WhatsApp); tocar no banner abre a tela cheia. Com a tela bloqueada ou apagada abre a tela cheia. Ligações feitas pelo app continuam abrindo a tela de chamada direto. Chamada em andamento fica só na cortina
 
 ## 1.34.3 – Filtro > Histórico e Atividade recente (Início) mostram o nome do contato da agenda (com o número ao lado do motivo); a busca usa o NomesCache e roda em segundo plano. O resumo ao tocar numa chamada do histórico também mostra o nome
+
+## 1.35.0 – "Fora da agenda" por chip
+- A regra "Fora da agenda" ganhou a escolha do chip: **Ambos**, **Chip 1** ou **Chip 2**. Com um chip escolhido, só as ligações recebidas nele de números fora da agenda são bloqueadas/silenciadas; no outro chip tudo continua chegando normalmente.
+- Regras antigas continuam valendo para os dois chips (o padrão é "Ambos").

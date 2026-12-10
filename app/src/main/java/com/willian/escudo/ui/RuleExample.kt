@@ -168,9 +168,13 @@ fun exemploRegra(d: DadosRegra): String {
         RuleType.HIDDEN ->
             "✓ Ligação que aparece como “Número privado” ou sem número $ef.\n" +
                 "✗ ${fone(BASE)} (número visível) não é afetada."
-        RuleType.UNKNOWN ->
-            "✓ ${fone(BASE)}, que não está salvo na agenda, $ef.\n" +
-                "✗ Um contato salvo (ex.: “Maria”) não é afetado."
+        RuleType.UNKNOWN -> {
+            val chipU = d.valor.trim()
+            val so = if (chipU == "1" || chipU == "2") " no Chip $chipU" else ""
+            "✓ ${fone(BASE)}, que não está salvo na agenda, quando liga$so, $ef.\n" +
+                "✗ Um contato salvo (ex.: “Maria”) não é afetado." +
+                (if (so.isNotEmpty()) "\n✗ Fora da agenda no outro chip também não é afetado." else "")
+        }
         RuleType.VERIFY_FAILED ->
             "✓ Aparece ${fone("1140041234")}, mas a operadora avisa que a identificação pode ser falsa: $ef.\n" +
                 "✗ Ligações com verificação normal não são afetadas.\n" +

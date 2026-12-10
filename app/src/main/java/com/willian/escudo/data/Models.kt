@@ -68,7 +68,7 @@ data class Rule(
         RuleType.PREFIX -> "Começa com $value"
         RuleType.EXACT -> value
         RuleType.HIDDEN -> "Chamadas sem identificação"
-        RuleType.UNKNOWN -> "Contatos fora da agenda"
+        RuleType.UNKNOWN -> "Contatos fora da agenda" + (if (value.trim() == "1" || value.trim() == "2") " · só no Chip ${value.trim()}" else "")
         RuleType.SIMILAR -> "$count números com os mesmos $digits primeiros dígitos em $minutes min"
         RuleType.REPEAT -> "$count ligações do mesmo número em $minutes min"
         RuleType.SAME_AS_MINE -> "Mesmos $digits primeiros dígitos do seu número"

@@ -57,7 +57,7 @@ class ScreeningService : CallScreeningService() {
                     regrasAtivas.any { it.type == com.willian.escudo.data.RuleType.CALLED_BEFORE }
                 ) com.willian.escudo.data.CallLogRepo.ultimaSaida(applicationContext, raw) else 0L
                 var chip = 0
-                if (regrasAtivas.any { it.type == com.willian.escudo.data.RuleType.SIM }) {
+                if (regrasAtivas.any { it.type == com.willian.escudo.data.RuleType.SIM || (it.type == com.willian.escudo.data.RuleType.UNKNOWN && it.value.isNotBlank()) }) {
                     val h = details.accountHandle
                     if (h != null) {
                         chip = com.willian.escudo.data.SimRepo.listar(applicationContext)

@@ -101,7 +101,10 @@ object RuleEngine {
 
             RuleType.HIDDEN -> info.hidden
 
-            RuleType.UNKNOWN -> !info.inContacts
+            RuleType.UNKNOWN -> !info.inContacts && (
+                // value vazio = vale para os dois chips; "1" ou "2" = só aquele chip
+                r.value.isBlank() || (info.chip != 0 && info.chip.toString() == r.value.trim())
+            )
 
             RuleType.SIMILAR -> {
                 val n = r.digits

@@ -224,3 +224,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.35.1 – Chamada recebida só como notificação
 - Toda chamada recebida aparece só na notificação do Android (banner com o celular desbloqueado, tela de bloqueio quando bloqueado), com Atender e Recusar. Não abre mais a tela cheia sozinha, nem com o celular bloqueado.
 - A tela cheia abre ao tocar na notificação ou ao desbloquear o celular com a chamada ainda tocando/em andamento (uma vez por chamada). Chamadas feitas por você continuam abrindo a tela cheia direto.
+
+## 1.35.2 – Banner da chamada recebida voltou a aparecer
+- Na 1.35.1 a notificação de chamada recebida deixou de ser exibida: o Android recusa o estilo "CallStyle" de chamada recebida quando não há tela cheia nem serviço em primeiro plano, e o erro era engolido. Agora a chamada recebida usa uma notificação comum de prioridade alta, com os botões Recusar e Atender.

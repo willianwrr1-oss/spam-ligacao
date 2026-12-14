@@ -220,3 +220,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.35.0 – "Fora da agenda" por chip
 - A regra "Fora da agenda" ganhou a escolha do chip: **Ambos**, **Chip 1** ou **Chip 2**. Com um chip escolhido, só as ligações recebidas nele de números fora da agenda são bloqueadas/silenciadas; no outro chip tudo continua chegando normalmente.
 - Regras antigas continuam valendo para os dois chips (o padrão é "Ambos").
+
+## 1.35.1 – Chamada recebida só como notificação
+- Toda chamada recebida aparece só na notificação do Android (banner com o celular desbloqueado, tela de bloqueio quando bloqueado), com Atender e Recusar. Não abre mais a tela cheia sozinha, nem com o celular bloqueado.
+- A tela cheia abre ao tocar na notificação ou ao desbloquear o celular com a chamada ainda tocando/em andamento (uma vez por chamada). Chamadas feitas por você continuam abrindo a tela cheia direto.

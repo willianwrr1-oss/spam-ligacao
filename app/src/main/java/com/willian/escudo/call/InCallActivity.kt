@@ -30,6 +30,7 @@ class InCallActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         CallManager.telaAberta = true
+        CallManager.aguardandoAbrir = false
     }
 
     override fun onStop() {

@@ -39,8 +39,9 @@ object CallNotifier {
                 nm.cancel(ID)
                 return
             }
-            // Chamada tocando: canal alto. Com o celular em uso aparece como banner (Atender/Recusar);
-            // com a tela bloqueada ou apagada o Android abre a tela cheia.
+            // Chamada tocando: canal alto, só a notificação (banner com o celular em uso, tela de bloqueio
+            // quando bloqueado), com Atender/Recusar. Sem intent de tela cheia: a tela cheia abre ao tocar
+            // na notificação ou ao desbloquear (CallService).
             nm.createNotificationChannel(
                 NotificationChannel(CANAL, "Chamadas (tela cheia)", NotificationManager.IMPORTANCE_HIGH).apply {
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
@@ -86,7 +87,6 @@ object CallNotifier {
                         pessoa, acao(ctx, A_RECUSAR), acao(ctx, A_ATENDER)
                     )
                 )
-                    .setFullScreenIntent(tela, true)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
             } else {
                 b.setContentTitle(nome)

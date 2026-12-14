@@ -28,6 +28,10 @@ object CallManager {
     @Volatile
     var telaAberta = false
 
+    /** Chamada recebida que ainda não teve a tela cheia aberta (só o banner foi mostrado). */
+    @Volatile
+    var aguardandoAbrir = false
+
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             mudou()

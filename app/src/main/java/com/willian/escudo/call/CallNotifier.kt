@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.telecom.Call
 import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
 import com.willian.escudo.R
 import com.willian.escudo.data.ContactsRepo
 import com.willian.escudo.data.SimRepo
@@ -80,14 +81,30 @@ object CallNotifier {
             if (sub.isNotBlank()) b.setSubText(sub)
 
             if (estado == Call.STATE_RINGING) {
-                // Notificação comum (não CallStyle): o Android recusa CallStyle de chamada recebida sem
-                // intent de tela cheia ou serviço em primeiro plano, e queremos só o banner.
-                b.setContentTitle(nome)
-                    .setContentText("Chamada recebida")
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setColor(0xFF2E7D32.toInt())
-                    .addAction(0, "Recusar", acao(ctx, A_RECUSAR))
-                    .addAction(0, "Atender", acao(ctx, A_ATENDER))
+                val km = ctx.getSystemService(android.app.KeyguardManager::class.java)
+                val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+                val emUso = !(km?.isKeyguardLocked ?: false) && (pm?.isInteractive ?: true)
+                if (emUso) {
+                    // Celular em uso: estilo de chamada COM intent de tela cheia. O Android não abre a tela
+                    // cheia com o aparelho em uso; mostra o banner e o MANTÉM até você atender/recusar
+                    // (sem o intent o banner some em poucos segundos).
+                    val pessoa = Person.Builder().setName(nome).setImportant(true).build()
+                    b.setStyle(
+                        NotificationCompat.CallStyle.forIncomingCall(
+                            pessoa, acao(ctx, A_RECUSAR), acao(ctx, A_ATENDER)
+                        )
+                    )
+                        .setFullScreenIntent(tela, true)
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                } else {
+                    // Bloqueado/tela apagada: notificação comum, sem tela cheia (abre ao tocar ou desbloquear).
+                    b.setContentTitle(nome)
+                        .setContentText("Chamada recebida")
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setColor(0xFF2E7D32.toInt())
+                        .addAction(0, "Recusar", acao(ctx, A_RECUSAR))
+                        .addAction(0, "Atender", acao(ctx, A_ATENDER))
+                }
             } else {
                 b.setContentTitle(nome)
                     .setContentText(if (estado == Call.STATE_HOLDING) "Em espera" else "Em chamada")

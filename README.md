@@ -227,3 +227,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 
 ## 1.35.2 – Banner da chamada recebida voltou a aparecer
 - Na 1.35.1 a notificação de chamada recebida deixou de ser exibida: o Android recusa o estilo "CallStyle" de chamada recebida quando não há tela cheia nem serviço em primeiro plano, e o erro era engolido. Agora a chamada recebida usa uma notificação comum de prioridade alta, com os botões Recusar e Atender.
+
+## 1.35.3 – Banner da chamada recebida fica até atender/recusar
+- Com o celular desbloqueado, o banner sumia em poucos segundos (o Android só mantém o banner fixo quando a notificação tem intent de tela cheia). Agora, com o celular em uso, a chamada recebida volta ao estilo de chamada com intent de tela cheia: o Android não abre a tela cheia (aparelho em uso), mostra o banner e o mantém até você atender ou recusar.
+- Com o celular bloqueado ou a tela apagada continua a notificação comum, sem tela cheia automática.

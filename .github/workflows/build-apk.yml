@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Necessário para publicar a Release com o APK.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,14 +20,62 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # setup-gradle já guarda ~/.gradle/caches e ~/.gradle/wrapper em cache.
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
 
+      # Versão única: lida de app/build.gradle.kts (versionName e versionCode).
+      - name: Ler versão
+        id: ver
+        run: |
+          NOME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
+          CODIGO=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts | head -1)
+          echo "nome=$NOME" >> "$GITHUB_OUTPUT"
+          echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          echo "Versão $NOME (código $CODIGO)"
+
+      # O Maven Central às vezes responde 429: tenta até 4 vezes com espera crescente.
       - name: Compilar APK assinado
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          for i in 1 2 3 4; do
+            if gradle assembleRelease --no-daemon --stacktrace; then exit 0; fi
+            echo "Tentativa $i falhou; aguardando $((i * 30))s"
+            sleep $((i * 30))
+          done
+          exit 1
+
+      - name: Assinatura (SHA-256) no resumo
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/*.apk | tee cert.txt
+          {
+            echo "### Chamadas PRO ${{ steps.ver.outputs.nome }} (código ${{ steps.ver.outputs.codigo }})"
+            echo "Assinatura do APK (deve ser sempre a mesma):"
+            echo '```'
+            grep "SHA-256" cert.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preparar Release
+        run: |
+          cp app/build/outputs/apk/release/*.apk ChamadasPRO.apk
+          # Novidades: seção "## <versão> – ..." do README.md.
+          awk -v v="## ${{ steps.ver.outputs.nome }} " 'index($0, v) == 1 { f = 1; next } /^## / { f = 0 } f' README.md > notas.md
+          printf '\nversionCode: %s\n' "${{ steps.ver.outputs.codigo }}" >> notas.md
+          cat notas.md
 
       - uses: actions/upload-artifact@v4
         with:
           name: Escudo-apk
           path: app/build/outputs/apk/release/*.apk
+
+      # Tag v<versionName>-<versionCode>: o app compara o número depois do hífen.
+      - name: Publicar Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.nome }}-${{ steps.ver.outputs.codigo }}
+          name: Chamadas PRO ${{ steps.ver.outputs.nome }}
+          body_path: notas.md
+          files: ChamadasPRO.apk
+          make_latest: true

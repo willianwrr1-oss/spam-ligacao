@@ -231,3 +231,12 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.35.3 – Banner da chamada recebida fica até atender/recusar
 - Com o celular desbloqueado, o banner sumia em poucos segundos (o Android só mantém o banner fixo quando a notificação tem intent de tela cheia). Agora, com o celular em uso, a chamada recebida volta ao estilo de chamada com intent de tela cheia: o Android não abre a tela cheia (aparelho em uso), mostra o banner e o mantém até você atender ou recusar.
 - Com o celular bloqueado ou a tela apagada continua a notificação comum, sem tela cheia automática.
+
+## 1.36.0 – Update pelas Releases do GitHub
+- Novo item **Atualização** em Ajustes, com o botão **Update**: abre a página com a versão instalada, a última verificação, "Verificar agora", a nova versão (data, tamanho e novidades) com **Atualizar agora**, **Agora não** e **Ignorar esta versão** (depois vira "Voltar a avisar"), e a **Busca automática** (só quando eu pedir, ao abrir o app, uma vez por dia ou por semana, com horário).
+- Quando há versão nova (e não ignorada), um selo verde com "!" amarelo e halo que pulsa aparece no item Ajustes da barra e no cartão (parado se as animações do Android estiverem desligadas).
+- "Atualizar agora" baixa o APK dentro do app (só https, com barra de progresso) e abre o instalador do Android. Antes, o app confere o pacote, a versão e a assinatura. Se falhar, mostra o motivo e oferece "Baixar pelo navegador".
+- A primeira instalação com este recurso precisa ser manual (a 1.36.0 baixada pelo navegador ou pelo Actions). As seguintes passam a ser dentro do app. O Android pede uma vez a permissão "Instalar apps desconhecidos" para o Chamadas PRO e sempre a confirmação final.
+- Novas permissões: INTERNET e REQUEST_INSTALL_PACKAGES. O resto do app continua funcionando sem internet; ela é usada só para o Update.
+- Workflow: depois de compilar, publica uma Release `v<versionName>-<versionCode>` (ex.: v1.36.0-70) com `ChamadasPRO.apk` e as novidades desta seção do README, tenta o Gradle até 4 vezes e imprime o SHA-256 da assinatura no resumo.
+- Regras do Update: o **versionCode precisa sempre crescer** a cada versão; o applicationId não muda; **a chave de assinatura (`app/escudo.jks`) nunca pode ser trocada**; o repositório precisa ser público para o app ler a Release sem login. Fazer a atualização também na cópia da Pasta Segura, se houver.

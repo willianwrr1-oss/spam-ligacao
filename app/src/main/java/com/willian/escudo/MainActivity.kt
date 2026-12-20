@@ -100,6 +100,11 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Voltando de um tempo fora do app, abre sempre no Teclado.
         if (saiuEm > 0 && SystemClock.elapsedRealtime() - saiuEm > 60_000L) nav.zerar()
+        // Busca de versão nova, se a frequência escolhida em Ajustes › Update pedir.
+        try {
+            com.willian.escudo.data.Updater.verificarSeDevido(applicationContext)
+        } catch (e: Exception) {
+        }
     }
 
     override fun onResume() {
@@ -123,12 +128,13 @@ private fun AppRoot(nav: Nav, tick: Int, discar: String?, consumido: () -> Unit)
         if (discar != null) nav.ir(0)
     }
     BackHandler(enabled = nav.pilha.isNotEmpty()) { nav.voltar() }
+    val upd by com.willian.escudo.data.Updater.estado.collectAsState()
     val itens = listOf(
         ItemNav("Recentes", Icons.Filled.AccessTime, 1),
         ItemNav("Contatos", Icons.Filled.Contacts, 2),
         ItemNav("Teclado", Icons.Filled.Dialpad, 0),
         ItemNav("Filtro", Icons.Filled.Security, 3),
-        ItemNav("Ajustes", Icons.Filled.Settings, 4)
+        ItemNav("Ajustes", Icons.Filled.Settings, 4, com.willian.escudo.data.Updater.mostrarSelo(upd))
     )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

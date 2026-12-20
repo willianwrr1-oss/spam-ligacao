@@ -665,6 +665,10 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
     }
+    blocos["update"] = {
+        item { SectionLabel("Atualização") }
+        item { UpdateResumo() }
+    }
     blocos["sobre"] = {
         item { SectionLabel("Sobre") }
         item {
@@ -709,9 +713,9 @@ fun SettingsScreen(tick: Int = 0) {
             }
         }
     }
-    val padrao = listOf("rigor", "backup", "aparencia", "servicos", "teclado", "chamada", "telefone", "protecao", "ia", "testar")
+    val padrao = listOf("rigor", "backup", "update", "aparencia", "servicos", "teclado", "chamada", "telefone", "protecao", "ia", "testar")
     val nomesBloco = mapOf(
-        "rigor" to "Nível de rigor da defesa", "backup" to "Backup", "aparencia" to "Aparência",
+        "rigor" to "Nível de rigor da defesa", "backup" to "Backup", "update" to "Atualização", "aparencia" to "Aparência",
         "servicos" to "Serviços nativos do Android", "teclado" to "Teclado do discador",
         "chamada" to "Tela de chamada", "telefone" to "Telefone", "protecao" to "Proteção",
         "ia" to "Inteligência", "testar" to "Testar"

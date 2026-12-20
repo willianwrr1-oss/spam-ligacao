@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-class ItemNav(val nome: String, val icone: ImageVector, val indice: Int)
+class ItemNav(val nome: String, val icone: ImageVector, val indice: Int, val selo: Boolean = false)
 
 /**
  * Barra inferior flutuante: cantos arredondados, sombra e o botão central
@@ -87,7 +88,12 @@ fun BarraFlutuante(itens: List<ItemNav>, atual: Int, aoEscolher: (Int) -> Unit) 
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(item.icone, contentDescription = item.nome, tint = cor, modifier = Modifier.size(22.dp))
+                        Box {
+                            Icon(item.icone, contentDescription = item.nome, tint = cor, modifier = Modifier.size(22.dp))
+                            if (item.selo) {
+                                Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp)) { SeloUpdate(13.dp) }
+                            }
+                        }
                         Spacer(Modifier.height(2.dp))
                         Text(
                             item.nome,

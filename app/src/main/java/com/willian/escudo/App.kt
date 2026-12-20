@@ -7,6 +7,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        com.willian.escudo.data.Updater.init(this)
         val app = this
         Thread {
             try {

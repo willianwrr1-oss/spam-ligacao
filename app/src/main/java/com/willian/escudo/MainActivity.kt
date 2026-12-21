@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         if (saiuEm > 0 && SystemClock.elapsedRealtime() - saiuEm > 60_000L) nav.zerar()
         // Busca de versão nova, se a frequência escolhida em Ajustes › Update pedir.
         try {
+            com.willian.escudo.data.Updater.limpar(applicationContext)
             com.willian.escudo.data.Updater.verificarSeDevido(applicationContext)
         } catch (e: Exception) {
         }

@@ -335,6 +335,21 @@ private fun UpdateTela(aoFechar: () -> Unit) {
                         )
                     }
                 }
+                item {
+                    AppCard {
+                        Text("Bom saber", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "• A atualização é baixada aqui dentro, com a barra de progresso, e o instalador do Android abre direto. " +
+                                "O arquivo baixado é apagado na próxima vez que o app abrir.\n" +
+                                "• A primeira instalação com este recurso é manual (APK baixado pelo navegador). Versões antigas, sem o Update, continuam precisando disso uma vez.\n" +
+                                "• A confirmação final do Android (\"Deseja atualizar este app?\") sempre aparece: sem root não existe instalação silenciosa.\n" +
+                                "• O app instalado na Pasta Segura é outra cópia e precisa ser atualizado lá também.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                }
                 item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
             }
         }

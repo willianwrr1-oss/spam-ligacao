@@ -240,3 +240,8 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 - Novas permissões: INTERNET e REQUEST_INSTALL_PACKAGES. O resto do app continua funcionando sem internet; ela é usada só para o Update.
 - Workflow: depois de compilar, publica uma Release `v<versionName>-<versionCode>` (ex.: v1.36.0-70) com `ChamadasPRO.apk` e as novidades desta seção do README, tenta o Gradle até 4 vezes e imprime o SHA-256 da assinatura no resumo.
 - Regras do Update: o **versionCode precisa sempre crescer** a cada versão; o applicationId não muda; **a chave de assinatura (`app/escudo.jks`) nunca pode ser trocada**; o repositório precisa ser público para o app ler a Release sem login. Fazer a atualização também na cópia da Pasta Segura, se houver.
+
+## 1.36.1 – Update: limpeza e avisos
+- O APK baixado (`cache/update/ChamadasPRO.apk`) é apagado toda vez que o app abre (só se não houver download em andamento), valendo para instalação concluída e para desistência. Um APK rejeitado na conferência (outro pacote, versão não mais nova, assinatura diferente) é apagado na hora.
+- A barra de progresso passa a atualizar no máximo a cada ~250 ms.
+- A página Update ganhou o cartão "Bom saber": download dentro do app, primeira instalação manual, confirmação final do Android e a cópia separada da Pasta Segura.

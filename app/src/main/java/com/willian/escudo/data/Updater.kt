@@ -86,7 +86,16 @@ object Updater {
             frequencia = p.getInt("frequencia", 0),
             hora = p.getInt("hora", 9)
         )
-        // Limpa APK baixado de uma atualização anterior.
+        limpar(ctx)
+    }
+
+    /**
+     * Apaga o APK baixado (cache/update/). Só roda sem download em andamento. O Android não deixa apagar
+     * durante a instalação, então a limpeza acontece na abertura seguinte do app (vale para instalação
+     * concluída e para desistência).
+     */
+    fun limpar(ctx: Context) {
+        if (estado.value.baixando) return
         try {
             File(ctx.applicationContext.cacheDir, "update").deleteRecursively()
         } catch (e: Exception) {
@@ -243,7 +252,12 @@ object Updater {
         scope.launch {
             try {
                 val f = baixar(app, v)
-                conferir(app, f, v)
+                try {
+                    conferir(app, f, v)
+                } catch (ex: Exception) {
+                    f.delete()
+                    throw ex
+                }
                 estado.update { it.copy(baixando = false) }
                 val uri = FileProvider.getUriForFile(app, app.packageName + ".updates", f)
                 app.startActivity(
@@ -301,7 +315,7 @@ object Updater {
                         saida.write(buf, 0, n)
                         feito += n
                         val agora = System.currentTimeMillis()
-                        if (agora - ultimo > 150) {
+                        if (agora - ultimo > 250) {
                             ultimo = agora
                             estado.update { it.copy(progresso = feito) }
                         }

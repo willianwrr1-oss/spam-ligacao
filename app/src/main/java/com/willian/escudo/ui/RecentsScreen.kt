@@ -95,7 +95,7 @@ private fun tipoTexto(t: Int): String = when (t) {
 private fun tipoTextoF(t: Int, numero: String, data: Long): String {
     if (t == CallLog.Calls.REJECTED_TYPE || t == CallLog.Calls.BLOCKED_TYPE || t == CallLog.Calls.MISSED_TYPE) {
         val nac = com.willian.escudo.engine.PhoneUtil.parse(numero).national
-        val achou = nac.isNotEmpty() && com.willian.escudo.data.Store.log.value.firstOrNull {
+        val achou = if (nac.isEmpty()) null else com.willian.escudo.data.Store.log.value.firstOrNull {
             it.national == nac && kotlin.math.abs(it.time - data) <= 20_000L &&
                 (it.outcome == com.willian.escudo.data.Action.BLOCK || it.outcome == com.willian.escudo.data.Action.SILENCE)
         }

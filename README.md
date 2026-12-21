@@ -253,3 +253,6 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.36.3 – Regra por chip: identificação mais robusta
 - O chip da chamada passa a ser descoberto por `SimRepo.slotDe`: chave completa da conta, depois id/subscrição conhecidos e, por fim, a subscrição direto no Android (`getSubscriptionId` + `getActiveSubscriptionInfo`). Antes só valia a chave completa.
 - Quando há regra por chip ativa e o Android não informa de qual chip veio a chamada, o Histórico do filtro registra "Nenhuma regra aplicada (chip da chamada não identificado)", para deixar claro por que a regra não agiu.
+
+## 1.36.4 – Correção de compilação
+- Corrigido o erro de compilação em `RecentsScreen.kt` (rótulo "Bloqueada/Silenciada pelo filtro") que quebrou a 1.36.2 e a 1.36.3. O conteúdo da 1.36.3 (identificação do chip) segue igual.

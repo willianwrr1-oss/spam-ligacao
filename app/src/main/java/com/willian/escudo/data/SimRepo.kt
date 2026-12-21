@@ -159,6 +159,27 @@ object SimRepo {
         return chips.firstOrNull { id in it.ids }
     }
 
+    /**
+     * Posição do chip (1, 2…) a que uma conta de telefone se refere, ou 0 se não der para saber.
+     * Tenta a chave completa, depois o id/subscrição conhecidos e por fim a subscrição direto no Android.
+     */
+    @Suppress("DEPRECATION", "MissingPermission")
+    fun slotDe(ctx: Context, h: PhoneAccountHandle?): Int {
+        if (h == null) return 0
+        val chips = listar(ctx)
+        chips.firstOrNull { it.chave == chave(h) && it.slot > 0 }?.let { return it.slot }
+        chips.firstOrNull { h.id in it.ids && it.slot > 0 }?.let { return it.slot }
+        return try {
+            if (Build.VERSION.SDK_INT < 30) return 0
+            val tel = ctx.getSystemService(TelephonyManager::class.java)
+            val subId = tel.getSubscriptionId(h)
+            val info = ctx.getSystemService(SubscriptionManager::class.java).getActiveSubscriptionInfo(subId)
+            if (info != null) info.simSlotIndex + 1 else 0
+        } catch (e: Exception) {
+            0
+        }
+    }
+
     /** Chip escolhido no teclado; null = deixar o Android decidir. */
     fun escolhido(ctx: Context): PhoneAccountHandle? {
         val k = Store.settings.value.simEscolhido

@@ -57,15 +57,17 @@ class ScreeningService : CallScreeningService() {
                     regrasAtivas.any { it.type == com.willian.escudo.data.RuleType.CALLED_BEFORE }
                 ) com.willian.escudo.data.CallLogRepo.ultimaSaida(applicationContext, raw) else 0L
                 var chip = 0
-                if (regrasAtivas.any { it.type == com.willian.escudo.data.RuleType.SIM || (it.type == com.willian.escudo.data.RuleType.UNKNOWN && it.value.isNotBlank()) }) {
-                    val h = details.accountHandle
-                    if (h != null) {
-                        chip = com.willian.escudo.data.SimRepo.listar(applicationContext)
-                            .firstOrNull { it.chave == com.willian.escudo.data.SimRepo.chave(h) }?.slot ?: 0
-                    }
+                val precisaChip = regrasAtivas.any {
+                    it.type == com.willian.escudo.data.RuleType.SIM ||
+                        (it.type == com.willian.escudo.data.RuleType.UNKNOWN && it.value.isNotBlank())
                 }
+                if (precisaChip) chip = com.willian.escudo.data.SimRepo.slotDe(applicationContext, details.accountHandle)
                 val info = CallInfo(raw, hidden, falhou, agenda, agora, agendaLegivel, saida, chip)
                 var d = RuleEngine.decide(info, Store.rules.value, Store.log.value, s)
+                // Regra por chip ativa mas o Android não disse de qual chip veio a chamada: deixa registrado.
+                if (precisaChip && chip == 0 && d.rule == null && d.action == Action.ALLOW) {
+                    d = Decision(Action.ALLOW, null, "Nenhuma regra aplicada (chip da chamada não identificado)")
+                }
                 // Modo Rigoroso: sem regra aplicada e fora da agenda, silencia se a nota da IA for alta.
                 if (s.nivelRigor == 1 && d.action == Action.ALLOW && d.rule == null && !hidden && !agenda && raw != null) {
                     try {

@@ -249,3 +249,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 ## 1.36.2 – Chamada com a tela bloqueada e rótulo do filtro em Recentes
 - Com o celular bloqueado ou a tela apagada, a chamada recebida volta a abrir em tela cheia por cima do bloqueio (acende a tela). Na 1.35.x só havia a notificação comum, que no bloqueio vibra mas não acende a tela nem aparece como popup. Com o celular desbloqueado nada muda: banner fixo com Atender/Recusar, e a tela cheia abre ao tocar.
 - Recentes: chamadas que o filtro bloqueou ou silenciou agora aparecem como "Bloqueada pelo filtro" / "Silenciada pelo filtro" (cruzando o histórico do filtro, mesmo número e horário próximo). O Android registra a chamada rejeitada pelo filtro como "Recusada", o que parecia ligação recebida.
+
+## 1.36.3 – Regra por chip: identificação mais robusta
+- O chip da chamada passa a ser descoberto por `SimRepo.slotDe`: chave completa da conta, depois id/subscrição conhecidos e, por fim, a subscrição direto no Android (`getSubscriptionId` + `getActiveSubscriptionInfo`). Antes só valia a chave completa.
+- Quando há regra por chip ativa e o Android não informa de qual chip veio a chamada, o Histórico do filtro registra "Nenhuma regra aplicada (chip da chamada não identificado)", para deixar claro por que a regra não agiu.

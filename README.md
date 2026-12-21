@@ -245,3 +245,7 @@ Filtro desligado → contato da agenda (se ligado) → regras **Liberar** → **
 - O APK baixado (`cache/update/ChamadasPRO.apk`) é apagado toda vez que o app abre (só se não houver download em andamento), valendo para instalação concluída e para desistência. Um APK rejeitado na conferência (outro pacote, versão não mais nova, assinatura diferente) é apagado na hora.
 - A barra de progresso passa a atualizar no máximo a cada ~250 ms.
 - A página Update ganhou o cartão "Bom saber": download dentro do app, primeira instalação manual, confirmação final do Android e a cópia separada da Pasta Segura.
+
+## 1.36.2 – Chamada com a tela bloqueada e rótulo do filtro em Recentes
+- Com o celular bloqueado ou a tela apagada, a chamada recebida volta a abrir em tela cheia por cima do bloqueio (acende a tela). Na 1.35.x só havia a notificação comum, que no bloqueio vibra mas não acende a tela nem aparece como popup. Com o celular desbloqueado nada muda: banner fixo com Atender/Recusar, e a tela cheia abre ao tocar.
+- Recentes: chamadas que o filtro bloqueou ou silenciou agora aparecem como "Bloqueada pelo filtro" / "Silenciada pelo filtro" (cruzando o histórico do filtro, mesmo número e horário próximo). O Android registra a chamada rejeitada pelo filtro como "Recusada", o que parecia ligação recebida.

@@ -91,6 +91,21 @@ private fun tipoTexto(t: Int): String = when (t) {
     else -> "Chamada"
 }
 
+/** Igual a [tipoTexto], mas diz "Bloqueada/Silenciada pelo filtro" quando o histórico do filtro tem essa chamada. */
+private fun tipoTextoF(t: Int, numero: String, data: Long): String {
+    if (t == CallLog.Calls.REJECTED_TYPE || t == CallLog.Calls.BLOCKED_TYPE || t == CallLog.Calls.MISSED_TYPE) {
+        val nac = com.willian.escudo.engine.PhoneUtil.parse(numero).national
+        val achou = nac.isNotEmpty() && com.willian.escudo.data.Store.log.value.firstOrNull {
+            it.national == nac && kotlin.math.abs(it.time - data) <= 20_000L &&
+                (it.outcome == com.willian.escudo.data.Action.BLOCK || it.outcome == com.willian.escudo.data.Action.SILENCE)
+        }
+        if (achou != null) {
+            return if (achou.outcome == com.willian.escudo.data.Action.BLOCK) "Bloqueada pelo filtro" else "Silenciada pelo filtro"
+        }
+    }
+    return tipoTexto(t)
+}
+
 private fun tipoIcone(t: Int): ImageVector = when (t) {
     CallLog.Calls.OUTGOING_TYPE -> Icons.Filled.CallMade
     CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE, CallLog.Calls.BLOCKED_TYPE -> Icons.Filled.CallMissed
@@ -335,7 +350,7 @@ fun RecentsScreen(tick: Int, aoEditar: (String) -> Unit) {
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                tipoTexto(r.tipo) + duracaoTexto(r.duracao) +
+                                tipoTextoF(r.tipo, r.numero, r.data) + duracaoTexto(r.duracao) +
                                     (SimRepo.chipDe(chips, r.contaComp, r.contaId)?.let { " · ${it.teclado}" } ?: "") +
                                     (r.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
@@ -567,7 +582,7 @@ private fun ResumoHistorico(hist: List<CallLogRepo.Registro>, ddd: String, ocorr
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    tipoTexto(h.tipo) + duracaoTexto(h.duracao) +
+                    tipoTextoF(h.tipo, h.numero, h.data) + duracaoTexto(h.duracao) +
                         (SimRepo.chipDe(chips, h.contaComp, h.contaId)?.let { " · ${it.teclado}" } ?: "") +
                         (h.selo().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""),
                     Modifier.weight(1f),

@@ -38,10 +38,13 @@ class CallService : InCallService() {
         }
         CallManager.adicionar(call)
 
-        // Chamada RECEBIDA: aparece só a notificação do Android (banner / tela de bloqueio), com Atender e
-        // Recusar. A tela cheia abre ao tocar na notificação ou ao desbloquear o celular com a chamada ainda
-        // viva (ver [aoDesbloquear]). Chamadas feitas por nós abrem a tela cheia direto.
-        if (call.state == Call.STATE_RINGING) {
+        // Chamada RECEBIDA com o celular em uso (desbloqueado e tela ligada): só o banner da notificação,
+        // com Atender e Recusar; a tela cheia abre ao tocar nele. Com o celular bloqueado ou a tela apagada,
+        // e nas chamadas feitas por nós, abre a tela cheia direto (acende a tela por cima do bloqueio).
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        val emUso = !(km?.isKeyguardLocked ?: false) && (pm?.isInteractive ?: true)
+        if (call.state == Call.STATE_RINGING && emUso) {
             CallManager.aguardandoAbrir = true
             return
         }
